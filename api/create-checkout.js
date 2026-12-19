@@ -23,7 +23,7 @@ module.exports = async (req, res) => {
     let buyer_email = null;
     const token = bearer(req);
     if (token) {
-      const { data: ud } = await supabase.auth.admin.getUser(token).catch(() => ({ data: null }));
+      const { data: ud } = await supabase.auth.getUser(token).catch(() => ({ data: null }));
       if (ud && ud.user) { buyer_user_id = ud.user.id; buyer_email = ud.user.email; }
     }
 
