@@ -1,18 +1,10 @@
 /**
  * ENTRA — POST /api/connect-onboard
- * Merchant Stripe Connect onboarding via Embedded Components.
- * Requires: Bearer <supabase token> + profile.role = 'merchant'.
- *
- * Flow:
- *   1. Find (or reject if none) the caller's organization.
- *   2. If the org has no Stripe account → create an Express connected
- *      account (country: 'SG' for Sandbox testing since MY isn't in Express list)
- *      and persist acct_....
- *   3. Create an AccountSession and return its client_secret for
- *      stripe.initEmbeddedComponents() on the dashboard.
+ * Merchant Stripe Connect onboarding (Standard account — required for MY platforms
+ * since MY platforms cannot be loss-liable for Express/Custom accounts).
  */
 const {
-  ok, bad, denied, boom, readJson, requireUser, stripeClient,
+  ok, bad, boom, requireUser, stripeClient,
 } = require('../lib/server');
 
 module.exports = async (req, res) => {
@@ -20,10 +12,9 @@ module.exports = async (req, res) => {
 
   try {
     const auth = await requireUser(req, res, ['merchant']);
-    if (!auth) return null; // 401 already written
-    const { user, profile, supabase } = auth;
+    if (!auth) return null;
+    const { user, supabase } = auth;
 
-    // Organization must exist first (created from the dashboard).
     const { data: org } = await supabase
       .from('organizations')
       .select('*')
@@ -35,12 +26,12 @@ module.exports = async (req, res) => {
 
     const stripe = stripeClient();
 
-    /* 1. Create the connected account on first run ------------------- */
+    /* 1. Create a Standard connected account on first run ----------- */
     let acctId = org.stripe_account_id;
     if (!acctId) {
       const account = await stripe.accounts.create({
-        type: 'express',
-        country: 'SG',
+        type: 'standard',
+        country: 'MY',
         email: user.email,
         business_profile: { name: org.name },
         metadata: { platform: 'entra', org_id: org.id, owner_email: user.email },
@@ -52,19 +43,18 @@ module.exports = async (req, res) => {
       console.log('[entra:connect] created', acctId, 'for org', org.id);
     }
 
-    /* 2. AccountSession for Embedded Components ---------------------- */
-    const session = await stripe.accountSessions.create({
+    /* 2. Hosted onboarding link (Standard accounts don't use Embedded Components) */
+    const origin = req.headers.origin || 'https://entra-ticketing-black.vercel.app';
+    const accountLink = await stripe.accountLinks.create({
       account: acctId,
-      components: {
-        account_onboarding: { enabled: true },
-        notification_banner: { enabled: true },
-        payouts: { enabled: true },
-      },
+      refresh_url: `${origin}/merchant/dashboard`,
+      return_url: `${origin}/merchant/dashboard?stripe_onboarded=1`,
+      type: 'account_onboarding',
     });
 
     return ok(res, {
       account_id: acctId,
-      client_secret: session.client_secret,
+      onboarding_url: accountLink.url,
       charges_enabled: org.charges_enabled,
       org_name: org.name,
     });
@@ -73,3 +63,4 @@ module.exports = async (req, res) => {
     return boom(res, e);
   }
 };
+
