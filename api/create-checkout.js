@@ -3,12 +3,9 @@
  * Atomic 10-minute DB lock + Stripe Checkout Session (Direct Charge
  * on the organizer's connected Standard account — required for MY platforms
  * since Stripe blocks destination charges for MY accounts).
- *
- * Body: { slug: 'kl-indie-night', items: [{tier_id, qty}], email?: 'guest@x.com' }
- * Auth: optional Bearer <supabase access token> (guests may omit it).
  */
 const {
-  ok, bad, boom, readJson, requireUser, bearer,
+  ok, bad, boom, readJson, bearer,
   supabaseAdmin, stripeClient, computeFeeSen,
 } = require('../lib/server');
 
@@ -19,7 +16,7 @@ module.exports = async (req, res) => {
   try {
     const supabase = supabaseAdmin();
 
-    /* 0. Identify buyer (optional) -------------------------------------- */
+    /* 0. Identify buyer (optional) */
     let buyer_user_id = null;
     let buyer_email = null;
     const token = bearer(req);
@@ -32,10 +29,10 @@ module.exports = async (req, res) => {
     const items = Array.isArray(body.items) ? body.items : [];
     if (!body.slug || items.length === 0) return bad(res, 'slug and items are required');
 
-    /* 1. Sweep stale locks so inventory is fresh ------------------------ */
+    /* 1. Sweep stale locks */
     await supabase.rpc('expire_stale_orders');
 
-    /* 2. Load event + org + tiers (server-side truth) ------------------- */
+    /* 2. Load event + org + tiers */
     const { data: event } = await supabase
       .from('events')
       .select('id, title, slug, fee_mode, status, venue, organizations!inner(id, name, stripe_account_id, charges_enabled, is_frozen)')
@@ -58,7 +55,7 @@ module.exports = async (req, res) => {
       .in('id', tierIds.length ? tierIds : ['00000000-0000-0000-0000-000000000000']);
     const tierMap = new Map((tiers || []).map((t) => [t.id, t]));
 
-    /* 3. Validate quantities + build server-priced items ---------------- */
+    /* 3. Validate quantities + build server-priced items */
     let subtotal = 0;
     const cleanItems = [];
     for (const it of items) {
@@ -71,13 +68,13 @@ module.exports = async (req, res) => {
     }
     if (subtotal < 50) return bad(res, 'Order total too small');
 
-    /* 4. Buyer email (logged-in user wins over form input) -------------- */
+    /* 4. Buyer email */
     if (!buyer_email) {
       buyer_email = (body.email || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer_email)) return bad(res, 'A valid email is required');
     }
 
-    /* 5. Atomic reservation (RPC) — rolls back entirely on failure ------ */
+    /* 5. Atomic reservation */
     const { data: oid, error: rpcErr } = await supabase.rpc('create_pending_order', {
       p_event_id: event.id,
       p_buyer_email: buyer_email,
@@ -85,19 +82,18 @@ module.exports = async (req, res) => {
       p_items: cleanItems,
     });
     if (rpcErr || !oid) {
-      const msg = String(rpcErr && rpcErr.message || '');
+      const msg = String((rpcErr && rpcErr.message) || '');
       if (msg.includes('INSUFFICIENT_STOCK')) return bad(res, 'Not enough tickets left — someone just beat you to it.');
       if (msg.includes('BAD_QTY')) return bad(res, 'Quantity must be 1–10 per tier');
       throw new Error(rpcErr && rpcErr.message);
     }
     order_id = oid;
 
-    /* 6. Fees ------------------------------------------------------------ */
+    /* 6. Fees */
     const fee = computeFeeSen(subtotal);
     const passToBuyer = event.fee_mode === 'pass_to_buyer';
-    const total = passToBuyer ? subtotal + fee : subtotal;
 
-    /* 7. Stripe Checkout Session (Direct Charge on connected account) --- */
+    /* 7. Stripe Checkout Session (Direct Charge) */
     const stripe = stripeClient();
     const origin = req.headers.origin || `https://${req.headers.host}` || 'http://localhost:3000';
     const lineItems = cleanItems.map((it) => {
@@ -133,7 +129,7 @@ module.exports = async (req, res) => {
         client_reference_id: order_id,
         expires_at: Math.floor(Date.now() / 1000) + 2100,
         payment_intent_data: {
-          // application_fee_amount: fee, // Disabled to allow MY platform -> SG test connected account
+          // application_fee_amount: fee,
           metadata: { order_id, platform: 'entra' },
         },
         metadata: { order_id, org_id: org.id },
