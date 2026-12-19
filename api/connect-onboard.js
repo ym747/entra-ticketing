@@ -6,7 +6,7 @@
  * Flow:
  *   1. Find (or reject if none) the caller's organization.
  *   2. If the org has no Stripe account → create an Express connected
- *      account and persist acct_....
+ *      account (without requesting Custom-only capabilities for MY) and persist acct_....
  *   3. Create an AccountSession and return its client_secret for
  *      stripe.initEmbeddedComponents() on the dashboard.
  */
@@ -41,10 +41,6 @@ module.exports = async (req, res) => {
         type: 'express',
         email: user.email,
         business_profile: { name: org.name },
-        capabilities: {
-          card_payments: { requested: true },
-          transfers: { requested: true },
-        },
         metadata: { platform: 'entra', org_id: org.id, owner_email: user.email },
       });
       acctId = account.id;
@@ -75,3 +71,4 @@ module.exports = async (req, res) => {
     return boom(res, e);
   }
 };
+
