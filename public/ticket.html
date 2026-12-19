@@ -41,17 +41,18 @@ function statusChip(o) {
   return '<span class="chip chip-ok">Paid</span>';
 }
 
-/* davidshimjs qrcodejs renders a canvas synchronously into a container */
-function qrCanvas(text) {
-  const holder = document.createElement('div');
-  new QRCode(holder, {
-    text, width: 104, height: 104,
-    colorDark: '#07040F', colorLight: '#E8FF5A',
+/* Render QR directly inside its container so canvas/img never drops on DOM move */
+function drawQr(el, text) {
+  if (!el || !text) return;
+  el.innerHTML = '';
+  new QRCode(el, {
+    text,
+    width: 96,
+    height: 96,
+    colorDark: '#07040F',
+    colorLight: '#E8FF5A',
     correctLevel: QRCode.CorrectLevel.M,
   });
-  const c = holder.querySelector('canvas') || holder.firstChild;
-  if (c) c.className = 'rounded-lg shrink-0';
-  return c;
 }
 
 async function render() {
@@ -94,7 +95,7 @@ async function render() {
             <div class="stub p-4 ${dead ? 'opacity-40 grayscale' : ''}">
               <span class="stub-notch l"></span><span class="stub-notch r"></span>
               <div class="flex items-center gap-4">
-                <div class="qr-slot shrink-0"></div>
+                <div class="qr-slot shrink-0 w-[104px] h-[104px] rounded-lg bg-[#E8FF5A] p-1 flex items-center justify-center overflow-hidden"></div>
                 <div class="min-w-0">
                   <p class="font-bold truncate">${esc(t.ticket_tiers.name)}</p>
                   <p class="text-lav text-xs mt-0.5">${esc(ev.organizer || 'ENTRA')}</p>
@@ -113,14 +114,19 @@ async function render() {
   }
   list.innerHTML = html.join('');
 
-  // Inject the pre-rendered QR canvases into their slots.
+  // Render QR codes only for non-pending orders so slot indexes always match
   const slots = list.querySelectorAll('.qr-slot');
   const qrs = [];
-  for (const o of sorted) for (const t of (o.tickets || [])) qrs.push(t);
-  slots.forEach((slot, i) => { const c = qrCanvas(qrs[i].qr_hash); if (c) slot.appendChild(c); });
+  for (const o of sorted) {
+    if (o.status !== 'pending') {
+      for (const t of (o.tickets || [])) qrs.push(t);
+    }
+  }
+  slots.forEach((slot, i) => {
+    if (qrs[i] && qrs[i].qr_hash) drawQr(slot, qrs[i].qr_hash);
+  });
 
-  // Keep polling while any order is still pending confirmation,
-  // and ask the backend to verify directly with Stripe as a fallback.
+  // Poll while any order is still pending confirmation
   clearTimeout(pollTimer);
   const pendingOrders = (orders || []).filter((o) => o.status === 'pending');
   if (pendingOrders.length > 0) {
@@ -148,7 +154,7 @@ async function main() {
     return;
   }
 
-  const n = await claimOrders(); // attach guest orders bought with this email
+  const n = await claimOrders();
   if (n > 0) toast(n + ' guest order(s) claimed to your account', 'ok');
   await render();
 }
