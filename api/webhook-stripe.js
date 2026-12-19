@@ -22,7 +22,6 @@ module.exports = async (req, res) => {
     const stripe = stripeClient();
     event = await new Promise((resolve, reject) => {
       try {
-        // stripe.webhooks.constructEvent is sync in current SDKs; promisify for safety
         resolve(stripe.webhooks.constructEvent(body, sig, secret));
       } catch (e) { reject(e); }
     });
@@ -33,6 +32,8 @@ module.exports = async (req, res) => {
 
   try {
     const supabase = supabaseAdmin();
+    // Present on Connected account events (Direct Charges)
+    const connectOpts = event.account ? { stripeAccount: event.account } : undefined;
 
     // Cheap housekeeping on every webhook delivery: sweep expired 10-min locks.
     if (event.type !== 'checkout.session.completed') {
@@ -53,7 +54,10 @@ module.exports = async (req, res) => {
         if (!order && session.id) {
           ({ data: order } = await supabase.from('orders').select('*').eq('stripe_session_id', session.id).maybeSingle());
         }
-        if (!order) { console.error('[entra:webhook] completed: no order for session', session.id); return ok(res, { received: true, ignored: 'no_order' }); }
+        if (!order) {
+          console.error('[entra:webhook] completed: no order for session', session.id);
+          return ok(res, { received: true, ignored: 'no_order' });
+        }
 
         if (session.payment_status !== 'paid') return ok(res, { received: true, ignored: 'not_paid_yet' });
 
@@ -80,16 +84,17 @@ module.exports = async (req, res) => {
           p_tickets: tickets,
         });
 
-        // A late payment whose 10-minute lock expired AND whose stock was
-        // resold while the buyer dawdled on Stripe. Refund automatically —
-        // never keep money for undeliverable tickets.
+        // Auto-refund if 10-minute lock expired and stock was resold.
         const requeueFailed = rpcError && /REQUEUE_FAILED/.test(rpcError.message || '');
         if (result === 'insufficient_stock' || requeueFailed) {
           const stripe = stripeClient();
-          const refund = await stripe.refunds.create({
-            payment_intent: session.payment_intent,
-            metadata: { order_id: order.id, reason: 'stock_expired_auto_refund' },
-          });
+          const refund = await stripe.refunds.create(
+            {
+              payment_intent: session.payment_intent,
+              metadata: { order_id: order.id, reason: 'stock_expired_auto_refund' },
+            },
+            connectOpts
+          );
           await supabase.rpc('mark_order_refunded', { p_order_id: order.id });
           const { data: ev } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
           if (ev) {
@@ -102,24 +107,23 @@ module.exports = async (req, res) => {
           return ok(res, { received: true, auto_refunded: true });
         }
 
-        // Any other RPC failure: throw → 500 → Stripe retries the delivery.
         if (rpcError) throw new Error('fulfill_order failed: ' + rpcError.message);
 
-        // Ledger (org balance view). Idempotent via unique stripe_balance_txn_id.
+        // Ledger (org balance view).
         const faceSubtotal = (order.items || []).reduce((s, i) => s + i.unit_price_sen * i.qty, 0);
 
-        // Recover the exact platform fee from the PaymentIntent.
         let platformFee = null;
         try {
           const stripe = stripeClient();
-          const pi = await stripe.paymentIntents.retrieve(session.payment_intent, {
-            expand: ['latest_charge.balance_transaction'],
-          });
+          const pi = await stripe.paymentIntents.retrieve(
+            session.payment_intent,
+            { expand: ['latest_charge.balance_transaction'] },
+            connectOpts
+          );
           platformFee = (pi.transfer_data && pi.transfer_data.amount) != null
             ? pi.amount - pi.transfer_data.amount
             : (pi.application_fee_amount != null ? pi.application_fee_amount : null);
 
-          // Stripe processing fee ledger row (informational).
           const bt = pi.latest_charge && pi.latest_charge.balance_transaction;
           if (bt && bt.id && typeof bt.fee === 'number') {
             const { data: ev } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
@@ -209,7 +213,7 @@ module.exports = async (req, res) => {
         return ok(res, { received: true, unhandled: event.type });
     }
   } catch (e) {
-    // 500 makes Stripe retry the delivery — good for transient DB errors.
     return boom(res, e);
   }
 };
+
