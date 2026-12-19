@@ -157,7 +157,6 @@ module.exports = async (req, res) => {
     }
     if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
     return boom(res, e);
-  }
 };
 
     if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
