@@ -18,8 +18,8 @@
 <div id="chrome-nav"></div>
 
 <main class="max-w-3xl mx-auto px-4 pb-24">
-  <h1 class="text-3xl md:text-4xl font-bold tracking-tight mt-10 mb-2">Build your event</h1>
-  <p class="text-lav mb-8">Publish when ready. Drafts are invisible to buyers.</p>
+  <h1 id="page-title" class="text-3xl md:text-4xl font-bold tracking-tight mt-10 mb-2">Build your event</h1>
+  <p id="page-sub" class="text-lav mb-8">Publish when ready. Drafts are invisible to buyers.</p>
 
   <form id="form" class="space-y-8">
     <!-- ============ EVENT DETAILS ============ -->
@@ -32,7 +32,15 @@
       </div>
       <div class="grid sm:grid-cols-2 gap-4">
         <div><label class="label">Venue *</label><input id="venue" class="input" placeholder="Zepp Kuala Lumpur" required></div>
-        <div><label class="label">Cover image URL (optional)</label><input id="cover_url" type="url" class="input" placeholder="https://…/poster.jpg"></div>
+        <div>
+          <label class="label">Cover image URL (optional)</label>
+          <input id="cover_url" type="url" class="input" placeholder="https://…/poster.jpg">
+          <p class="text-[11px] text-lav mt-1">Paste a direct image link (.jpg/.png/.webp) or Google Images link — we auto-extract it.</p>
+        </div>
+      </div>
+      <div id="cover-preview-wrap" class="hidden">
+        <p class="label !mb-1">Preview</p>
+        <img id="cover-preview" class="w-full max-h-56 object-cover rounded-xl border border-white/10" alt="Cover preview">
       </div>
       <div><label class="label">Description</label><textarea id="description" rows="4" class="textarea" placeholder="What makes this night unmissable?"></textarea></div>
     </section>
@@ -69,7 +77,7 @@
         <option value="draft">Save as draft</option>
         <option value="published">Save &amp; publish</option>
       </select>
-      <button type="submit" class="btn btn-signal flex-1 min-w-[12rem]">Create event</button>
+      <button type="submit" id="submit-btn" class="btn btn-signal flex-1 min-w-[12rem]">Create event</button>
       <a href="/merchant/dashboard.html" class="btn btn-ghost">Cancel</a>
     </div>
   </form>
@@ -77,9 +85,46 @@
 
 <script src="/assets/entra.js"></script>
 <script>
+const params = new URLSearchParams(location.search);
+const editId = params.get('id');
+
 const slugify = (s) => s.toLowerCase().trim()
   .replace(/[^a-z0-9\s-]/g, '').replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
+/* ---------- Extract direct image URL from Google Images redirect links ---------- */
+function cleanImageUrl(raw) {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  try {
+    const u = new URL(trimmed);
+    if (u.hostname.includes('google.') && u.pathname.includes('/imgres')) {
+      const imgurl = u.searchParams.get('imgurl');
+      if (imgurl) return imgurl;
+    }
+  } catch {}
+  return trimmed;
+}
+
+function updateCoverPreview() {
+  const input = document.getElementById('cover_url');
+  const cleaned = cleanImageUrl(input.value);
+  if (cleaned !== input.value && cleaned) input.value = cleaned;
+
+  const wrap = document.getElementById('cover-preview-wrap');
+  const img = document.getElementById('cover-preview');
+  if (!cleaned) {
+    wrap.classList.add('hidden');
+    img.removeAttribute('src');
+    return;
+  }
+  img.onload = () => wrap.classList.remove('hidden');
+  img.onerror = () => wrap.classList.add('hidden');
+  img.src = cleaned;
+}
+document.getElementById('cover_url').addEventListener('change', updateCoverPreview);
+document.getElementById('cover_url').addEventListener('blur', updateCoverPreview);
+
+/* ---------- Tiers ---------- */
 let tierCount = 0;
 function tierRow(name = '', price = '', qty = '') {
   tierCount++;
@@ -94,20 +139,73 @@ function tierRow(name = '', price = '', qty = '') {
   document.getElementById('tiers').appendChild(row);
 }
 document.getElementById('add-tier').onclick = () => tierRow();
-tierRow('Early Bird', '88', '100'); tierRow('Regular', '128', '200'); // sensible defaults
 
+// Only auto-slug when creating a new event
 document.getElementById('title').addEventListener('input', (ev) => {
-  document.getElementById('slug').value = slugify(ev.target.value);
+  if (!editId) document.getElementById('slug').value = slugify(ev.target.value);
 });
 
+/* ---------- Load existing event in Edit Mode ---------- */
+function toLocalDatetimeInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function loadForEdit(id) {
+  document.title = 'Edit event · ENTRA';
+  document.getElementById('page-title').textContent = 'Edit event';
+  document.getElementById('page-sub').textContent = 'Update your event details, cover image, or ticket tiers.';
+  document.getElementById('submit-btn').textContent = 'Save changes';
+
+  const { data: ev, error } = await ENTRA.sb
+    .from('events')
+    .select('*, ticket_tiers(*)')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error || !ev) {
+    toast('Could not load event: ' + (error ? error.message : 'Not found'), 'err');
+    return;
+  }
+
+  document.getElementById('title').value = ev.title || '';
+  document.getElementById('slug').value = ev.slug || '';
+  document.getElementById('event_date').value = toLocalDatetimeInput(ev.event_date);
+  document.getElementById('venue').value = ev.venue || '';
+  document.getElementById('cover_url').value = ev.cover_url || '';
+  document.getElementById('description').value = ev.description || '';
+  document.getElementById('requires_id_verification').checked = !!ev.requires_id_verification;
+  document.getElementById('status').value = ev.status || 'draft';
+
+  const feeRadio = document.querySelector(`input[name=fee_mode][value="${ev.fee_mode || 'absorb'}"]`);
+  if (feeRadio) feeRadio.checked = true;
+
+  updateCoverPreview();
+
+  const tiersWrap = document.getElementById('tiers');
+  tiersWrap.innerHTML = '';
+  tierCount = 0;
+  const tiers = ev.ticket_tiers || [];
+  if (tiers.length) {
+    tiers.forEach((t) => tierRow(t.name, (t.price_sen / 100).toString(), t.total_qty));
+  } else {
+    tierRow();
+  }
+}
+
+/* ---------- Submit (Create or Update) ---------- */
 document.getElementById('form').onsubmit = async (ev) => {
   ev.preventDefault();
   const v = (id) => document.getElementById(id).value.trim();
   const title = v('title');
   let slug = slugify(v('slug'));
   const eventDate = document.getElementById('event_date').value;
+  const coverUrl = cleanImageUrl(v('cover_url')) || null;
+
   if (!title || !slug || !eventDate || !v('venue')) return toast('Fill in title, slug, date and venue', 'err');
-  if (new Date(eventDate).getTime() < Date.now()) return toast('Event date must be in the future', 'err');
+  if (!editId && new Date(eventDate).getTime() < Date.now()) return toast('Event date must be in the future', 'err');
 
   const tiers = [];
   for (const row of document.querySelectorAll('#tiers > div')) {
@@ -129,18 +227,39 @@ document.getElementById('form').onsubmit = async (ev) => {
     .select('id, name').eq('owner_id', session.user.id).order('created_at').limit(1).maybeSingle();
   if (!org) return toast('Create your organization on the dashboard first', 'err');
 
-  const insert = (s) => ENTRA.sb.from('events').insert({
-    org_id: org.id, title, slug: s, description: v('description'),
-    organizer: org.name, event_date: new Date(eventDate).toISOString(),
-    venue: v('venue'), cover_url: v('cover_url') || null,
+  const payload = {
+    org_id: org.id,
+    title,
+    slug,
+    description: v('description'),
+    organizer: org.name,
+    event_date: new Date(eventDate).toISOString(),
+    venue: v('venue'),
+    cover_url: coverUrl,
     requires_id_verification: document.getElementById('requires_id_verification').checked,
     fee_mode: document.querySelector('input[name=fee_mode]:checked').value,
     status: document.getElementById('status').value,
-  }).select('id').single();
+  };
 
+  if (editId) {
+    const { error: uErr } = await ENTRA.sb.from('events').update(payload).eq('id', editId);
+    if (uErr) return toast('Update failed: ' + uErr.message, 'err');
+
+    // Replace tiers cleanly for this draft/event
+    await ENTRA.sb.from('ticket_tiers').delete().eq('event_id', editId);
+    const { error: tErr } = await ENTRA.sb.from('ticket_tiers')
+      .insert(tiers.map((t) => ({ ...t, event_id: editId })));
+    if (tErr) return toast('Tiers failed: ' + tErr.message, 'err');
+
+    toast('Event updated — redirecting to dashboard', 'ok');
+    setTimeout(() => location.href = '/merchant/dashboard.html', 700);
+    return;
+  }
+
+  const insert = (s) => ENTRA.sb.from('events').insert({ ...payload, slug: s }).select('id').single();
   let { data: created, error } = await insert(slug);
   if (error && (error.code === '23505' || /duplicate/i.test(error.message || ''))) {
-    ({ data: created, error } = await insert(slug + '-' + Math.random().toString(36).slice(2, 6))); // slug collision → suffix
+    ({ data: created, error } = await insert(slug + '-' + Math.random().toString(36).slice(2, 6)));
   }
   if (error || !created) return toast('Create failed: ' + (error ? error.message : 'no row returned'), 'err');
 
@@ -157,6 +276,13 @@ async function main() {
   if (!ENTRA.ready || !ENTRA.sb) return;
   const auth = await requireRole(['merchant']);
   if (!auth) return;
+
+  if (editId) {
+    await loadForEdit(editId);
+  } else {
+    tierRow('Early Bird', '88', '100');
+    tierRow('Regular', '128', '200');
+  }
 }
 main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
 </script>
