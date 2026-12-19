@@ -1,7 +1,8 @@
 /**
  * ENTRA — POST /api/create-checkout
- * Atomic 10-minute DB lock + Stripe Checkout Session (destination charge
- * to the organizer's connected account with the platform fee applied).
+ * Atomic 10-minute DB lock + Stripe Checkout Session (Direct Charge
+ * on the organizer's connected Standard account — required for MY platforms
+ * since Stripe blocks destination charges for MY accounts).
  *
  * Body: { slug: 'kl-indie-night', items: [{tier_id, qty}], email?: 'guest@x.com' }
  * Auth: optional Bearer <supabase access token> (guests may omit it).
@@ -96,7 +97,7 @@ module.exports = async (req, res) => {
     const passToBuyer = event.fee_mode === 'pass_to_buyer';
     const total = passToBuyer ? subtotal + fee : subtotal;
 
-    /* 7. Stripe Checkout Session (destination charge + application fee) - */
+    /* 7. Stripe Checkout Session (Direct Charge on connected account) --- */
     const stripe = stripeClient();
     const origin = req.headers.origin || `https://${req.headers.host}` || 'http://localhost:3000';
     const lineItems = cleanItems.map((it) => {
@@ -124,21 +125,23 @@ module.exports = async (req, res) => {
       });
     }
 
-    const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      line_items: lineItems,
-      customer_email: buyer_email,
-      client_reference_id: order_id,
-      expires_at: Math.floor(Date.now() / 1000) + 2100, // 35 min (Stripe min is 30); DB lock is 10 min, late payments are re-reserved or auto-refunded
-      payment_intent_data: {
-        application_fee_amount: fee,
-        transfer_data: { destination: org.stripe_account_id },
-        metadata: { order_id, platform: 'entra' },
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: 'payment',
+        line_items: lineItems,
+        customer_email: buyer_email,
+        client_reference_id: order_id,
+        expires_at: Math.floor(Date.now() / 1000) + 2100, // 35 min (Stripe min is 30); DB lock is 10 min, late payments are re-reserved or auto-refunded
+        payment_intent_data: {
+          application_fee_amount: fee,
+          metadata: { order_id, platform: 'entra' },
+        },
+        metadata: { order_id, org_id: org.id },
+        success_url: `${origin}/ticket.html?order=${order_id}&status=success`,
+        cancel_url: `${origin}/event.html?slug=${event.slug}&status=cancelled`,
       },
-      metadata: { order_id, org_id: org.id },
-      success_url: `${origin}/ticket.html?order=${order_id}&status=success`,
-      cancel_url: `${origin}/event.html?slug=${event.slug}&status=cancelled`,
-    });
+      { stripeAccount: org.stripe_account_id }
+    );
 
     await supabase
       .from('orders')
