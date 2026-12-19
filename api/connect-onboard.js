@@ -6,7 +6,8 @@
  * Flow:
  *   1. Find (or reject if none) the caller's organization.
  *   2. If the org has no Stripe account → create an Express connected
- *      account (without requesting Custom-only capabilities for MY) and persist acct_....
+ *      account (country: 'SG' for Sandbox testing since MY isn't in Express list)
+ *      and persist acct_....
  *   3. Create an AccountSession and return its client_secret for
  *      stripe.initEmbeddedComponents() on the dashboard.
  */
@@ -39,6 +40,7 @@ module.exports = async (req, res) => {
     if (!acctId) {
       const account = await stripe.accounts.create({
         type: 'express',
+        country: 'SG',
         email: user.email,
         business_profile: { name: org.name },
         metadata: { platform: 'entra', org_id: org.id, owner_email: user.email },
@@ -71,4 +73,3 @@ module.exports = async (req, res) => {
     return boom(res, e);
   }
 };
-
