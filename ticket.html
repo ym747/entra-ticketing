@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tickets · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
+<div id="chrome-nav"></div>
+
+<main class="max-w-3xl mx-auto px-4 pb-24">
+  <h1 class="text-3xl md:text-4xl font-bold tracking-tight mt-10 mb-2">My tickets</h1>
+  <p class="text-lav mb-8">Show the QR at the gate. Screenshot-proof: each pass is a signed one-time code.</p>
+
+  <div id="list" class="space-y-8"></div>
+  <div id="empty" class="hidden panel p-12 text-center">
+    <p class="text-xl font-bold">No tickets yet</p>
+    <p class="text-lav mt-2 text-sm">Bought as a guest? Sign in with the same email you used at checkout and your passes will appear here.</p>
+    <a href="/" class="btn btn-volt mt-6">Browse events</a>
+  </div>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+let pollTimer = null;
+
+function statusChip(o) {
+  if (o.status === 'refunded') return '<span class="chip chip-err">Refunded</span>';
+  if (o.status === 'pending')  return '<span class="chip chip-warn">Confirming payment…</span>';
+  if (o.status === 'expired')  return '<span class="chip">Expired</span>';
+  return '<span class="chip chip-ok">Paid</span>';
+}
+
+/* davidshimjs qrcodejs renders a canvas synchronously into a container */
+function qrCanvas(text) {
+  const holder = document.createElement('div');
+  new QRCode(holder, {
+    text, width: 104, height: 104,
+    colorDark: '#07040F', colorLight: '#E8FF5A',
+    correctLevel: QRCode.CorrectLevel.M,
+  });
+  const c = holder.querySelector('canvas') || holder.firstChild;
+  if (c) c.className = 'rounded-lg shrink-0';
+  return c;
+}
+
+async function render() {
+  const list = document.getElementById('list');
+  const { data: orders, error } = await ENTRA.sb
+    .from('orders')
+    .select(`id, status, created_at, expires_at, event_id,
+             events!inner(title, event_date, venue, organizer),
+             tickets(id, qr_hash, checked_in, checked_in_at, tier_id, ticket_tiers!inner(name))`)
+    .in('status', ['pending', 'paid', 'refunded'])
+    .order('created_at', { ascending: false });
+  if (error) { toast('Could not load orders: ' + error.message, 'err'); return; }
+
+  document.getElementById('empty').classList.toggle('hidden', (orders || []).length > 0);
+
+  const focusId = new URLSearchParams(location.search).get('order');
+  const sorted = (orders || []).slice().sort((a, b) => (b.id === focusId) - (a.id === focusId));
+
+  const html = [];
+  for (const o of sorted) {
+    const ev = o.events;
+    const tickets = o.tickets || [];
+    html.push(`
+    <section class="panel p-5 md:p-6 ${o.id === focusId ? 'glow-ring' : ''}">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight">${esc(ev.title)}</h2>
+          <p class="text-lav text-sm">${esc(fmtDate(ev.event_date))} · ${esc(ev.venue || 'TBA')}</p>
+        </div>
+        ${statusChip(o)}
+      </div>
+      ${o.status === 'pending' ? `
+        <p class="text-sm text-[#fde68a] mb-4">We're confirming your payment with the bank. This page updates automatically — keep it open. (Lock held until ${esc(fmtDate(o.expires_at))})</p>
+        <div class="skel h-24"></div>` : ''}
+      ${o.status !== 'pending' ? `
+        <div class="grid sm:grid-cols-2 gap-4">
+          ${tickets.map((t) => {
+            const dead = o.status === 'refunded';
+            return `
+            <div class="stub p-4 ${dead ? 'opacity-40 grayscale' : ''}">
+              <span class="stub-notch l"></span><span class="stub-notch r"></span>
+              <div class="flex items-center gap-4">
+                <div class="qr-slot shrink-0"></div>
+                <div class="min-w-0">
+                  <p class="font-bold truncate">${esc(t.ticket_tiers.name)}</p>
+                  <p class="text-lav text-xs mt-0.5">${esc(ev.organizer || 'ENTRA')}</p>
+                  <div class="mt-2">
+                    ${t.checked_in
+                      ? '<span class="chip chip-ok">Checked in</span>'
+                      : dead ? '<span class="chip chip-err">Refunded — not valid</span>'
+                             : '<span class="chip chip-volt">Ready to scan</span>'}
+                  </div>
+                </div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>` : ''}
+    </section>`);
+  }
+  list.innerHTML = html.join('');
+
+  // Inject the pre-rendered QR canvases into their slots.
+  const slots = list.querySelectorAll('.qr-slot');
+  const qrs = [];
+  for (const o of sorted) for (const t of (o.tickets || [])) qrs.push(t);
+  slots.forEach((slot, i) => { const c = qrCanvas(qrs[i].qr_hash); if (c) slot.appendChild(c); });
+
+  // Keep polling while any order is still pending confirmation.
+  clearTimeout(pollTimer);
+  if ((orders || []).some((o) => o.status === 'pending')) {
+    pollTimer = setTimeout(render, 3000);
+  }
+}
+
+async function main() {
+  await mountNav('/ticket.html');
+  if (!ENTRA.ready || !ENTRA.sb) return;
+
+  const { user } = await getProfile();
+  if (!user) {
+    document.getElementById('list').innerHTML = `
+      <div class="panel p-12 text-center">
+        <p class="text-xl font-bold">Sign in to see your tickets</p>
+        <p class="text-lav mt-2 text-sm">Guest buyers: sign in with the checkout email and your passes are claimed automatically.</p>
+        <a href="/login.html?next=${encodeURIComponent('/ticket.html')}" class="btn btn-volt mt-6">Sign in</a>
+      </div>`;
+    return;
+  }
+
+  const n = await claimOrders(); // attach guest orders bought with this email
+  if (n > 0) toast(n + ' guest order(s) claimed to your account', 'ok');
+  await render();
+}
+
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>

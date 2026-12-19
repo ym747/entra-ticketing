@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased">
+<div id="chrome-nav"></div>
+
+<main class="max-w-5xl mx-auto px-4 pb-24">
+  <div id="body" class="mt-8">
+    <div class="skel h-64 mb-6"></div>
+    <div class="skel h-40"></div>
+  </div>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+const MAX_PER_TIER = 10;
+const state = { event: null, tiers: [], qty: {}, user: null };
+
+function feeSen(subtotal) {
+  return Math.min(Math.max(0, Math.round(subtotal * ENTRA.fee.percent / 100) + ENTRA.fee.fixedSen), subtotal);
+}
+
+function renderEvent() {
+  const e = state.event;
+  const subtotal = state.tiers.reduce((s, t) => s + (state.qty[t.id] || 0) * t.price_sen, 0);
+  const fee = feeSen(subtotal);
+  const pass = e.fee_mode === 'pass_to_buyer';
+  const total = subtotal + (pass ? fee : 0);
+  const anySel = subtotal > 0;
+
+  document.getElementById('body').innerHTML = `
+  <div class="panel overflow-hidden">
+    <div class="h-56 md:h-72 bg-cover bg-center relative" style="${e.cover_url ? `background-image:url('${esc(e.cover_url)}')` : `background-image:${coverGradient(e.slug)}`}">
+      <div class="absolute inset-0 bg-gradient-to-t from-[#0d0821] via-transparent"></div>
+      <div class="absolute bottom-4 left-5 right-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="chip chip-volt inline-flex mb-2">On sale</p>
+          <h1 class="text-3xl md:text-5xl font-bold tracking-tight">${esc(e.title)}</h1>
+        </div>
+        ${e.requires_id_verification ? '<span class="chip chip-warn">ID verification at entry</span>' : ''}
+      </div>
+    </div>
+    <div class="p-5 md:p-7 grid md:grid-cols-3 gap-5">
+      <dl class="md:col-span-1 space-y-4 text-sm">
+        <div><dt class="label">Date</dt><dd>${esc(fmtDate(e.event_date))}</dd></div>
+        <div><dt class="label">Venue</dt><dd>${esc(e.venue || 'TBA')}</dd></div>
+        <div><dt class="label">Organizer</dt><dd>${esc(e.organizer || '—')}</dd></div>
+        <div><dt class="label">Booking fee</dt>
+          <dd>${pass ? 'RM ' + (ENTRA.fee.percent) + '% + ' + fmtSen(ENTRA.fee.fixedSen).replace('RM\u00A0','RM ') + ' <span class="text-lav">(paid by you at checkout)</span>'
+                     : '<span class="text-[color:var(--volt)]">Absorbed by the organizer</span>'}</dd></div>
+      </dl>
+      <div class="md:col-span-2">
+        ${e.description ? `<p class="text-lav leading-relaxed mb-6">${esc(e.description)}</p>` : ''}
+        <h2 class="text-lg font-bold mb-3">Tickets</h2>
+        <div class="space-y-3">
+          ${state.tiers.map((t) => {
+            const q = state.qty[t.id] || 0;
+            const out = t.available_qty <= 0;
+            return `
+            <div class="panel !rounded-xl p-4 flex items-center justify-between gap-4 ${out ? 'opacity-50' : ''}">
+              <div>
+                <p class="font-bold">${esc(t.name)}</p>
+                <p class="text-sm text-lav mono">${fmtSen(t.price_sen)} · ${out ? 'Sold out' : esc(String(t.available_qty)) + ' left'}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button class="btn btn-ghost !px-3 !py-1.5" data-dec="${t.id}" ${q === 0 || out ? 'disabled' : ''}>−</button>
+                <span class="w-8 text-center font-bold mono" id="q-${t.id}">${q}</span>
+                <button class="btn btn-volt !px-3 !py-1.5" data-inc="${t.id}" ${q >= Math.min(MAX_PER_TIER, t.available_qty) || out ? 'disabled' : ''}>+</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+
+        <div class="panel mt-5 p-4">
+          ${!state.user ? `
+          <div class="mb-4">
+            <label class="label" for="buyer-email">Your email (tickets + receipt)</label>
+            <input id="buyer-email" class="input" type="email" placeholder="you@example.com" autocomplete="email">
+          </div>` : ''}
+          <div class="space-y-1 text-sm text-lav">
+            <div class="flex justify-between"><span>Subtotal</span><span class="mono text-white">${fmtSen(subtotal)}</span></div>
+            ${pass ? `<div class="flex justify-between"><span>Booking fee</span><span class="mono text-white">${fmtSen(fee)}</span></div>` : ''}
+            <div class="flex justify-between text-base pt-2 border-t border-[color:var(--line)]"><span class="font-bold text-white">Total</span><span class="font-bold mono text-[color:var(--volt)]">${fmtSen(total)}</span></div>
+          </div>
+          <button id="checkout" class="btn btn-signal w-full mt-4 text-lg" ${anySel ? '' : 'disabled'}>
+            ${anySel ? 'Continue to secure checkout' : 'Select tickets to continue'}
+          </button>
+          <p class="text-xs text-lav mt-3 text-center">Payments processed by Stripe · tickets are held for 10 minutes</p>
+          ${new URLSearchParams(location.search).get('status') === 'cancelled'
+            ? '<p class="text-xs text-[#fca5a5] mt-2 text-center">Checkout cancelled — your selection was released.</p>' : ''}
+        </div>
+      </div>
+    </div>
+  </div>`;
+  bind();
+}
+
+function bind() {
+  document.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => {
+    const t = state.tiers.find((x) => x.id === b.dataset.inc);
+    const cap = Math.min(MAX_PER_TIER, t.available_qty);
+    state.qty[t.id] = Math.min((state.qty[t.id] || 0) + 1, cap);
+    renderEvent();
+  });
+  document.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => {
+    const id = b.dataset.dec;
+    state.qty[id] = Math.max((state.qty[id] || 0) - 1, 0);
+    renderEvent();
+  });
+  document.getElementById('checkout').onclick = doCheckout;
+}
+
+async function doCheckout() {
+  const btn = document.getElementById('checkout');
+  const items = state.tiers.filter((t) => (state.qty[t.id] || 0) > 0)
+    .map((t) => ({ tier_id: t.id, qty: state.qty[t.id] }));
+  if (!items.length) return;
+
+  let email = null;
+  if (!state.user) {
+    email = (document.getElementById('buyer-email') || {}).value || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { toast('Enter a valid email to receive your tickets', 'err'); return; }
+  }
+
+  btn.disabled = true; btn.textContent = 'Holding your tickets…';
+  try {
+    const data = await window.api('/api/create-checkout', {
+      method: 'POST',
+      body: JSON.stringify({ slug: state.event.slug, items, email }),
+    });
+    location.href = data.url; // Stripe hosted checkout
+  } catch (e) {
+    toast(e.message, 'err');
+    btn.disabled = false; btn.textContent = 'Continue to secure checkout';
+    loadTiers(); // refresh availability
+  }
+}
+
+async function loadTiers() {
+  const { data: tiers } = await ENTRA.sb
+    .from('ticket_tiers')
+    .select('id, name, price_sen, available_qty')
+    .eq('event_id', state.event.id)
+    .order('price_sen');
+  state.tiers = tiers || [];
+  renderEvent();
+}
+
+async function main() {
+  await mountNav('/event.html');
+  if (!ENTRA.ready || !ENTRA.sb) { document.getElementById('body').innerHTML = ''; return; }
+
+  const slug = new URLSearchParams(location.search).get('slug') || location.pathname.split('/').pop();
+  const { data: event } = await ENTRA.sb
+    .from('events')
+    .select('*')
+    .eq('slug', slug)
+    .eq('status', 'published')
+    .single();
+  if (!event) {
+    document.getElementById('body').innerHTML = `
+      <div class="panel p-12 text-center mt-10">
+        <p class="text-2xl font-bold">Event not found</p>
+        <p class="text-lav mt-2">It may be unpublished or the link is wrong.</p>
+        <a href="/" class="btn btn-volt mt-6">Browse events</a>
+      </div>`;
+    return;
+  }
+  document.title = event.title + ' · ENTRA';
+  state.event = event;
+  const { user } = await getProfile();
+  state.user = user;
+  await loadTiers();
+}
+
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>

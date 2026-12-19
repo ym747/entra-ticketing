@@ -1,0 +1,14 @@
+{
+  "name": "entra-ticketing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ENTRA — event ticketing platform. Static HTML5 + Vanilla JS + Supabase (RLS) + Stripe Connect + Vercel Serverless Functions.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "stripe": "^17.5.0"
+  }
+}

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organizer dashboard · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://js.stripe.com/v3/"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
+<div id="chrome-nav"></div>
+
+<main class="max-w-6xl mx-auto px-4 pb-24">
+  <div class="flex flex-wrap items-center justify-between gap-3 mt-10 mb-8">
+    <div>
+      <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Organizer dashboard</h1>
+      <p id="orgline" class="text-lav mt-1">…</p>
+    </div>
+    <div class="flex gap-2">
+      <a href="/merchant/create-event.html" class="btn btn-volt">+ New event</a>
+      <a href="/merchant/scanner.html" class="btn btn-ghost">Open scanner</a>
+    </div>
+  </div>
+
+  <!-- Stripe onboarding / status -->
+  <section id="stripe-section" class="panel p-5 md:p-6 mb-8"></section>
+
+  <!-- Stats -->
+  <section id="stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"></section>
+
+  <!-- Events -->
+  <section>
+    <h2 class="text-xl font-bold mb-4">Your events</h2>
+    <div id="events" class="space-y-4"></div>
+  </section>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+let stripePk = (window.ENTRA_CONFIG || {}).STRIPE_PUBLISHABLE_KEY || '';
+let stripeOk = stripePk && !stripePk.includes('PASTE');
+
+/* ---------- Stripe Connect Embedded Components ---------- */
+async function mountConnect(org) {
+  const box = document.getElementById('stripe-section');
+  try {
+    const stripe = await Stripe(stripePk);
+    const cs = async () => {
+      const r = await window.api('/api/connect-onboard', { method: 'POST' });
+      if (!r.client_secret) throw new Error(r.error || 'No client_secret');
+      return r.client_secret;
+    };
+    // Prime the secret once so failures surface as a clear toast.
+    await cs();
+    const components = await stripe.initEmbeddedComponents({ fetchClientSecret: cs });
+
+    const onboarding = components.create('accountOnboarding');
+    onboarding.mount(document.getElementById('connect-mount'));
+    onboarding.on('sessionExpired', () => { toast('Onboarding session expired — reloading.', 'err'); setTimeout(() => location.reload(), 900); });
+
+    const banner = components.create('notificationBanner');
+    banner.mount(document.getElementById('banner-mount'));
+  } catch (e) {
+    box.querySelector('#connect-status').innerHTML =
+      `<p class="text-sm text-[#fca5a5]">Connect failed: ${esc(e.message)}</p>`;
+  }
+}
+
+function renderStripeSection(org) {
+  const box = document.getElementById('stripe-section');
+  const live = org.charges_enabled;
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-lg font-bold">Payments — Stripe Connect</h2>
+        <p class="text-lav text-sm">${live ? 'Your account can receive payments. Payouts to your bank run on your Stripe schedule.' : 'Complete onboarding once to receive payments. No sensitive data ever touches ENTRA servers.'}</p>
+      </div>
+      <div class="flex gap-2">
+        ${live ? '<span class="chip chip-ok">Charges live</span>' : '<span class="chip chip-warn">Onboarding required</span>'}
+        ${org.payouts_enabled ? '<span class="chip chip-ok">Payouts enabled</span>' : ''}
+        ${org.is_frozen ? '<span class="chip chip-err">FROZEN by platform</span>' : ''}
+      </div>
+    </div>
+    <div id="connect-status" class="mb-3"></div>
+    <div id="banner-mount" class="mb-3"></div>
+    ${live ? '' : '<div id="connect-mount" class="rounded-xl bg-white p-2 min-h-[420px]"></div>'}
+    ${live ? '<div id="connect-mount" class="hidden"></div>' : ''}
+  `;
+  if (!live) mountConnect(org);
+}
+
+/* ---------- Stats from the ledger ---------- */
+function renderStats(ledger) {
+  const sum = (t) => ledger.filter((l) => l.type === t).reduce((s, l) => s + l.amount_sen, 0);
+  const gross = sum('sale');
+  const fees = -sum('platform_fee');
+  const payouts = -sum('payout');
+  const refunds = -sum('refund');
+  const pending = gross - fees - payouts - refunds;
+  const cards = [
+    ['Gross sales', fmtSen(gross), 'text-white'],
+    ['Platform fees', fmtSen(fees), 'text-[#fca5a5]'],
+    ['Pending reserve', fmtSen(pending), 'text-[color:var(--volt)]'],
+    ['Paid out', fmtSen(payouts), 'text-lav'],
+  ];
+  document.getElementById('stats').innerHTML = cards.map(([label, val, cls]) => `
+    <div class="panel p-5">
+      <p class="label !mb-1">${label}</p>
+      <p class="text-2xl font-bold mono ${cls}">${val}</p>
+    </div>`).join('');
+}
+
+/* ---------- Events + inventory ---------- */
+async function renderEvents(events) {
+  const wrap = document.getElementById('events');
+  if (!events.length) {
+    wrap.innerHTML = `<div class="panel p-10 text-center text-lav">No events yet. <a class="text-[color:var(--volt)] font-bold" href="/merchant/create-event.html">Create your first one →</a></div>`;
+    return;
+  }
+  wrap.innerHTML = events.map((e) => {
+    const tiers = e.ticket_tiers || [];
+    const total = tiers.reduce((s, t) => s + t.total_qty, 0);
+    const avail = tiers.reduce((s, t) => s + t.available_qty, 0);
+    const reserved = tiers.reduce((s, t) => s + t.reserved_qty, 0);
+    const sold = Math.max(0, total - avail - reserved);
+    const pct = total ? Math.round((sold / total) * 100) : 0;
+    const pub = e.status === 'published';
+    return `
+    <div class="panel p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-lg font-bold truncate">${esc(e.title)}</h3>
+            ${pub ? '<span class="chip chip-ok">Published</span>' : '<span class="chip chip-warn">Draft</span>'}
+            ${e.fee_mode === 'pass_to_buyer' ? '<span class="chip">Fee → buyer</span>' : '<span class="chip">Fee absorbed</span>'}
+          </div>
+          <p class="text-lav text-sm mt-1">${esc(fmtDate(e.event_date))} · ${esc(e.venue || 'TBA')}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/event.html?slug=${encodeURIComponent(e.slug)}" target="_blank" class="btn btn-ghost !py-2 text-sm">View page</a>
+          <button class="btn ${pub ? 'btn-ghost' : 'btn-volt'} !py-2 text-sm" data-toggle="${e.id}" data-next="${pub ? 'draft' : 'published'}">
+            ${pub ? 'Unpublish' : 'Publish'}
+          </button>
+        </div>
+      </div>
+      <div class="mt-4">
+        <div class="flex justify-between text-xs text-lav mb-1">
+          <span>${tiers.length} tier(s) — ${tiers.map((t) => esc(t.name)).join(' · ')}</span>
+          <span class="mono">${sold}/${total} sold (${pct}%) · ${reserved} in carts</span>
+        </div>
+        <div class="h-2 rounded-full bg-[color:var(--midnight)] overflow-hidden">
+          <div class="h-full rounded-full" style="width:${pct}%; background:linear-gradient(90deg,#ff4f5e,#e8ff5a)"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  wrap.querySelectorAll('[data-toggle]').forEach((b) => b.onclick = async () => {
+    const { error } = await ENTRA.sb.from('events').update({ status: b.dataset.next }).eq('id', b.dataset.toggle);
+    if (error) return toast(error.message, 'err');
+    toast('Event ' + (b.dataset.next === 'published' ? 'published 🎉' : 'moved back to draft'), 'ok');
+    await load();
+  });
+}
+
+/* ---------- Organization bootstrap ---------- */
+async function ensureOrg() {
+  const { data: org } = await ENTRA.sb.from('organizations').select('*').order('created_at').limit(1).maybeSingle();
+  if (org) return org;
+
+  document.getElementById('stripe-section').innerHTML = `
+    <div class="panel p-6">
+      <h2 class="text-lg font-bold mb-2">Create your organization</h2>
+      <p class="text-lav text-sm mb-4">This is the legal entity that receives ticket money. You can rename it later.</p>
+      <div class="flex flex-wrap gap-3">
+        <input id="org-name" class="input flex-1 min-w-[16rem]" placeholder="e.g. Golden Thumb Concerts Sdn Bhd">
+        <button id="org-create" class="btn btn-volt">Create</button>
+      </div>
+    </div>`;
+  return new Promise((resolve) => {
+    document.getElementById('org-create').onclick = async () => {
+      const name = document.getElementById('org-name').value.trim();
+      if (!name) return toast('Give your organization a name', 'err');
+      const { data: { session } } = await ENTRA.sb.auth.getSession();
+      const { data: org, error } = await ENTRA.sb.from('organizations')
+        .insert({ owner_id: session.user.id, name }).select().single();
+      if (error) return toast(error.message, 'err');
+      toast('Organization created', 'ok');
+      resolve(org);
+    };
+  });
+}
+
+/* ---------- load ---------- */
+async function load() {
+  const org = await ensureOrg();
+  document.getElementById('orgline').textContent = org.name +
+    (org.stripe_account_id ? ' · ' + org.stripe_account_id : '');
+  renderStripeSection(org);
+
+  const [ledgerRes, eventsRes] = await Promise.all([
+    ENTRA.sb.from('ledger_entries').select('type, amount_sen').eq('org_id', org.id),
+    ENTRA.sb.from('events').select('id, title, slug, status, event_date, venue, fee_mode, ticket_tiers(total_qty, available_qty, reserved_qty, name)')
+      .order('created_at', { ascending: false }),
+  ]);
+  renderStats(ledgerRes.data || []);
+  await renderEvents(eventsRes.data || []);
+}
+
+async function main() {
+  await mountNav('/merchant/dashboard.html');
+  if (!ENTRA.ready || !ENTRA.sb) return;
+  const auth = await requireRole(['merchant']);
+  if (!auth) return;
+  await load();
+}
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>

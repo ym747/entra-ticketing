@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ENTRA — Live events, minus the queue</title>
+<meta name="description" content="Ticketing for concerts, sport, festivals and travel. One tap in, anywhere in the world.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', signal:'#FF4F5E', volt:'#E8FF5A', lav:'#B9B2F0' },
+  fontFamily: { grotesk:['"Space Grotesk"','ui-sans-serif','sans-serif'] },
+}}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
+<div id="chrome-nav"></div>
+
+<!-- ================= HERO ================= -->
+<section class="relative overflow-hidden">
+  <div class="neon-blob signal" style="width:420px;height:420px;top:-160px;left:-120px"></div>
+  <div class="neon-blob volt" style="width:380px;height:380px;top:40px;right:-140px"></div>
+  <div class="neon-blob lav" style="width:500px;height:500px;bottom:-300px;left:35%"></div>
+  <div class="relative max-w-6xl mx-auto px-4 pt-16 pb-12 md:pt-24 md:pb-16">
+    <div class="flex items-center gap-4 mb-8">
+      <img src="/assets/logo.svg" alt="ENTRA" width="64" style="width:64px">
+      <h1 class="wordmark text-6xl md:text-8xl">ENTRA</h1>
+    </div>
+    <p class="text-2xl md:text-4xl font-bold tracking-tight max-w-2xl">Your next moment starts here.</p>
+    <p class="text-lav text-base md:text-lg mt-3 max-w-xl">Ticketing for concerts, sport, festivals and travel. One tap in, anywhere in the world.</p>
+    <div class="mt-8 flex flex-wrap items-center gap-3">
+      <input id="search" class="input max-w-sm" placeholder="Search events, venues…" autocomplete="off">
+      <span id="count" class="chip"></span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= EVENTS ================= -->
+<main class="relative max-w-6xl mx-auto px-4 pb-24">
+  <div id="grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="skel h-80"></div><div class="skel h-80"></div><div class="skel h-80"></div>
+  </div>
+  <div id="empty" class="hidden panel p-10 text-center">
+    <p class="text-xl font-bold">No events found</p>
+    <p class="text-lav mt-2 text-sm">Published events will appear here. Merchants can publish from their dashboard.</p>
+  </div>
+</main>
+
+<footer class="border-t border-[color:var(--line)]">
+  <div class="max-w-6xl mx-auto px-4 py-8 flex items-center justify-between gap-4 text-sm text-lav">
+    <div class="flex items-center gap-2"><img src="/assets/logo.svg" width="24" alt=""> <span class="font-bold text-white">ENTRA</span> — one tap in.</div>
+    <div>Powered by Supabase · Stripe Connect · Vercel</div>
+  </div>
+</footer>
+
+<script src="/assets/entra.js"></script>
+<script>
+async function main() {
+  await mountNav('/');
+  if (!ENTRA.ready || !ENTRA.sb) { document.getElementById('grid').innerHTML = ''; return; }
+  const sb = ENTRA.sb;
+
+  const { data: events, error } = await sb
+    .from('events')
+    .select('id, title, slug, organizer, venue, event_date, cover_url, ticket_tiers(price_sen, available_qty)')
+    .eq('status', 'published')
+    .order('event_date', { ascending: true });
+  if (error) { toast('Could not load events: ' + error.message, 'err'); return; }
+
+  let q = '';
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const countEl = document.getElementById('count');
+
+  function render() {
+    const list = (events || []).filter((e) =>
+      !q || (e.title + ' ' + e.venue + ' ' + e.organizer).toLowerCase().includes(q));
+    countEl.textContent = list.length + (list.length === 1 ? ' event' : ' events') + ' on sale';
+    empty.classList.toggle('hidden', list.length > 0);
+    grid.innerHTML = list.map((e) => {
+      const prices = (e.ticket_tiers || []).map((t) => t.price_sen);
+      const from = prices.length ? Math.min(...prices) : null;
+      const left = (e.ticket_tiers || []).reduce((s, t) => s + (t.available_qty || 0), 0);
+      const soldOut = from !== null && left === 0;
+      return `
+      <a href="/event.html?slug=${encodeURIComponent(e.slug)}" class="panel panel-hover overflow-hidden group ${soldOut ? 'opacity-60' : ''}">
+        <div class="h-40 bg-cover bg-center relative" style="${e.cover_url ? `background-image:url('${esc(e.cover_url)}')` : `background-image:${coverGradient(e.slug)}`}">
+          <div class="absolute inset-0 bg-gradient-to-t from-[#0d0821] to-transparent"></div>
+          <span class="chip chip-signal absolute top-3 left-3">Live</span>
+          ${soldOut ? '<span class="chip chip-err absolute top-3 right-3">Sold out</span>' : (left <= 20 ? '<span class="chip chip-volt absolute top-3 right-3">' + left + ' left</span>' : '')}
+        </div>
+        <div class="p-5">
+          <p class="text-lav text-xs font-bold uppercase tracking-widest">${esc(fmtDate(e.event_date))}</p>
+          <h3 class="text-xl font-bold tracking-tight mt-1 group-hover:text-[color:var(--volt)]">${esc(e.title)}</h3>
+          <p class="text-lav text-sm mt-1 truncate">${esc(e.venue || 'TBA')}</p>
+          <div class="mt-4 flex items-end justify-between">
+            <span class="text-sm text-lav">by ${esc(e.organizer || 'Independent organizer')}</span>
+            <span class="font-bold mono">${from !== null ? fmtSen(from) : 'TBA'}</span>
+          </div>
+        </div>
+      </a>`;
+    }).join('');
+  }
+
+  document.getElementById('search').addEventListener('input', (ev) => { q = ev.target.value.trim().toLowerCase(); render(); });
+  render();
+}
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>

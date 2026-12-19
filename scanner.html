@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate scanner · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased">
+<div id="chrome-nav"></div>
+
+<main class="max-w-2xl mx-auto px-4 pb-24">
+  <div class="flex flex-wrap items-center justify-between gap-3 mt-8 mb-6">
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Gate scanner</h1>
+      <p class="text-lav text-sm">Point the camera at the buyer's QR pass. Duplicate scans flash orange.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="online" class="chip"></span>
+      <span id="queue" class="chip hidden"></span>
+    </div>
+  </div>
+
+  <div id="reader" class="mb-6"></div>
+
+  <div class="panel p-4 mb-6">
+    <label class="label">Manual entry (damaged screen / camera trouble)</label>
+    <form id="manual" class="flex gap-2">
+      <input id="manual-code" class="input mono flex-1" placeholder="Paste qr hash…">
+      <button class="btn btn-volt">Check</button>
+    </form>
+  </div>
+
+  <section>
+    <h2 class="text-lg font-bold mb-3">Recent scans</h2>
+    <div id="log" class="space-y-2 text-sm"></div>
+  </section>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+const QUEUE_KEY = 'entra_scan_queue_v1';
+const lastScan = { hash: '', at: 0 };
+const log = [];
+
+function logLine(kind, text) {
+  log.unshift({ kind, text, at: new Date() });
+  if (log.length > 30) log.pop();
+  document.getElementById('log').innerHTML = log.map((l) => `
+    <div class="panel !rounded-lg px-3 py-2 flex items-center justify-between gap-3">
+      <span class="${l.kind === 'valid' ? 'text-[color:var(--volt)]' : l.kind === 'duplicate' ? 'text-[#fdba74]' : 'text-[#fca5a5]'} font-bold">${l.kind.toUpperCase()}</span>
+      <span class="text-lav truncate">${esc(l.text)}</span>
+      <span class="text-lav text-xs mono shrink-0">${l.at.toLocaleTimeString('en-MY')}</span>
+    </div>`).join('');
+}
+
+function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch {} }
+
+function flash(kind, title, sub) {
+  const cls = { valid: 'flash-valid', duplicate: 'flash-duplicate', invalid: 'flash-invalid' }[kind];
+  const el = document.createElement('div');
+  el.className = 'scan-flash ' + cls;
+  el.innerHTML = `
+    <div style="font-size:3.4rem;font-weight:700;letter-spacing:-0.04em">${esc(title)}</div>
+    <div style="font-size:1.05rem;max-width:34rem;text-align:center;padding:0 1rem">${esc(sub || '')}</div>
+    <div style="opacity:.6">tap anywhere to dismiss</div>`;
+  el.onclick = () => el.remove();
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } }
+function writeQueue(q) {
+  localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+  const chip = document.getElementById('queue');
+  chip.classList.toggle('hidden', q.length === 0);
+  chip.textContent = q.length + ' queued (offline)';
+}
+
+function setOnline(on) {
+  const c = document.getElementById('online');
+  c.textContent = on ? 'ONLINE' : 'OFFLINE';
+  c.className = 'chip ' + (on ? 'chip-ok' : 'chip-err');
+}
+
+async function verify(qr_hash) {
+  const data = await window.api('/api/verify-checkin', {
+    method: 'POST', body: JSON.stringify({ qr_hash }),
+  });
+  const t = data.ticket || {};
+  const who = [t.event, t.tier, t.buyer].filter(Boolean).join(' · ');
+  flash(data.status,
+    data.status === 'valid' ? 'VALID ✓' : data.status === 'duplicate' ? 'DUPLICATE' : 'INVALID',
+    data.status === 'valid' ? who
+      : data.status === 'duplicate' ? (who || 'Ticket') + ' — first scanned ' + fmtDate(data.checked_in_at)
+      : (data.message || 'Not a valid ENTRA pass'));
+  vibrate(data.status === 'valid' ? 120 : [90, 60, 90]);
+  logLine(data.status, who || data.message || qr_hash.slice(0, 14) + '…');
+}
+
+async function handleScan(raw) {
+  const hash = String(raw || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{16,128}$/.test(hash)) { flash('invalid', 'INVALID', 'Unrecognised code format'); logLine('invalid', 'bad format'); return; }
+  if (hash === lastScan.hash && Date.now() - lastScan.at < 3500) return; // debounce same code
+  lastScan.hash = hash; lastScan.at = Date.now();
+
+  if (!navigator.onLine) {
+    const q = readQueue(); q.push({ qr_hash: hash, at: Date.now() }); writeQueue(q);
+    flash('duplicate', 'QUEUED', 'Offline — saved locally. It will sync automatically when you reconnect.');
+    logLine('duplicate', 'queued offline: ' + hash.slice(0, 12) + '…');
+    return;
+  }
+  try { await verify(hash); }
+  catch (e) {
+    if (String(e.message).includes('Failed to fetch') || !navigator.onLine) {
+      const q = readQueue(); q.push({ qr_hash: hash, at: Date.now() }); writeQueue(q);
+      flash('duplicate', 'QUEUED', 'Network issue — saved locally and will sync when back online.');
+    } else { flash('invalid', 'ERROR', e.message); logLine('invalid', e.message); }
+  }
+}
+
+async function flushQueue() {
+  const q = readQueue();
+  if (!q.length || !navigator.onLine) return;
+  const remain = [];
+  let synced = 0;
+  for (const item of q) {
+    try { await verify(item.qr_hash); synced++; }
+    catch { remain.push(item); }
+  }
+  writeQueue(remain);
+  if (synced) toast(`Synced ${synced} offline scan(s)`, 'ok');
+}
+
+document.getElementById('manual').onsubmit = (ev) => {
+  ev.preventDefault();
+  handleScan(document.getElementById('manual-code').value);
+  document.getElementById('manual-code').value = '';
+};
+
+window.addEventListener('online',  () => { setOnline(true); flushQueue(); });
+window.addEventListener('offline', () => setOnline(false));
+
+function startCamera() {
+  const scanner = new Html5Qrcode('reader', {
+    formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+  });
+  scanner.start(
+    { facingMode: 'environment' },
+    { fps: 8, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 },
+    (decoded) => handleScan(decoded),
+    () => {} // per-frame decode misses — ignore
+  ).catch((e) => {
+    document.getElementById('reader').innerHTML =
+      `<div class="panel p-6 text-center text-lav text-sm">Camera unavailable (${esc(e.message || e)}).
+       Use manual entry below, and make sure the page is served over HTTPS and you allowed camera access.</div>`;
+  });
+}
+
+async function main() {
+  await mountNav('/merchant/scanner.html');
+  if (!ENTRA.ready || !ENTRA.sb) return;
+  const auth = await requireRole(['staff', 'merchant', 'admin']);
+  if (!auth) return;
+
+  setOnline(navigator.onLine);
+  writeQueue(readQueue());
+  startCamera();
+  setTimeout(flushQueue, 1500); // sync any leftovers from a previous session
+}
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>

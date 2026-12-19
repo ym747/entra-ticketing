@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
+<div id="chrome-nav"></div>
+
+<main class="relative max-w-md mx-auto px-4 pb-24">
+  <div class="neon-blob signal" style="width:340px;height:340px;top:-120px;right:-160px"></div>
+  <div class="relative panel mt-12 p-7">
+    <div class="flex items-center gap-3 mb-6">
+      <img src="/assets/logo.svg" width="40" alt="">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">One door, every role</h1>
+        <p class="text-lav text-sm">Customers, organizers, gate staff, admins.</p>
+      </div>
+    </div>
+
+    <div class="flex gap-1 p-1 rounded-xl border border-[color:var(--line)] mb-6 text-sm">
+      <button data-tab="signin" class="tabbtn flex-1 py-2 rounded-lg font-bold">Sign in</button>
+      <button data-tab="signup" class="tabbtn flex-1 py-2 rounded-lg font-bold">Create account</button>
+      <button data-tab="magic" class="tabbtn flex-1 py-2 rounded-lg font-bold">Magic link</button>
+    </div>
+
+    <!-- SIGN IN -->
+    <form id="form-signin" class="space-y-4">
+      <div><label class="label">Email</label><input name="email" type="email" class="input" required autocomplete="email"></div>
+      <div><label class="label">Password</label><input name="password" type="password" class="input" required autocomplete="current-password"></div>
+      <button class="btn btn-volt w-full" type="submit">Sign in</button>
+    </form>
+
+    <!-- SIGN UP -->
+    <form id="form-signup" class="space-y-4 hidden">
+      <div><label class="label">Full name</label><input name="full_name" class="input" required autocomplete="name"></div>
+      <div><label class="label">Email</label><input name="email" type="email" class="input" required autocomplete="email"></div>
+      <div><label class="label">Password (min 8 characters)</label><input name="password" type="password" minlength="8" class="input" required autocomplete="new-password"></div>
+      <div>
+        <label class="label">I am a…</label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="panel !rounded-xl p-3 flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="role" value="customer" checked class="mt-1 accent-[#e8ff5a]">
+            <span><b class="block">Customer</b><span class="text-lav text-xs">Buy tickets, keep QR passes</span></span>
+          </label>
+          <label class="panel !rounded-xl p-3 flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="role" value="merchant" class="mt-1 accent-[#e8ff5a]">
+            <span><b class="block">Organizer</b><span class="text-lav text-xs">Sell tickets, get paid via Stripe</span></span>
+          </label>
+        </div>
+      </div>
+      <button class="btn btn-signal w-full" type="submit">Create account</button>
+    </form>
+
+    <!-- MAGIC -->
+    <form id="form-magic" class="space-y-4 hidden">
+      <div><label class="label">Email</label><input name="email" type="email" class="input" required autocomplete="email"></div>
+      <button class="btn btn-ghost w-full" type="submit">Email me a sign-in link</button>
+      <p class="text-xs text-lav">Works without a password. Configure redirect URLs in Supabase → Auth → URL Configuration.</p>
+    </form>
+
+    <div id="msg" class="hidden mt-4 p-3 rounded-xl border border-[rgba(232,255,90,.4)] text-sm text-[color:var(--volt)]"></div>
+  </div>
+
+  <p class="text-center text-lav text-xs mt-4">Staff &amp; admin accounts are provisioned by the platform team (see README).</p>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+const tabs = ['signin', 'signup', 'magic'];
+
+function showTab(name) {
+  tabs.forEach((t) => {
+    document.getElementById('form-' + t).classList.toggle('hidden', t !== name);
+    const btn = document.querySelector(`[data-tab="${t}"]`);
+    btn.className = 'tabbtn flex-1 py-2 rounded-lg font-bold ' +
+      (t === name ? 'bg-[color:var(--midnight)] text-[color:var(--volt)]' : 'text-lav');
+  });
+  document.getElementById('msg').classList.add('hidden');
+}
+document.querySelectorAll('.tabbtn').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+showTab('signin');
+
+const ROUTES = {
+  customer: '/index.html',
+  merchant: '/merchant/dashboard.html',
+  staff:    '/merchant/scanner.html',
+  admin:    '/admin/index.html',
+};
+
+function showMsg(html) {
+  const m = document.getElementById('msg');
+  m.innerHTML = html; m.classList.remove('hidden');
+}
+
+async function afterLogin() {
+  const { data: { session } } = await ENTRA.sb.auth.getSession();
+  if (!session) return;
+  const { data: profile } = await ENTRA.sb.from('profiles').select('role').eq('id', session.user.id).single();
+  await claimOrders();
+  const next = new URLSearchParams(location.search).get('next');
+  const role = profile ? profile.role : 'customer';
+  toast('Welcome back — routing you as ' + role, 'ok');
+  setTimeout(() => { location.href = next || ROUTES[role] || '/index.html'; }, 400);
+}
+
+document.getElementById('form-signin').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const { error } = await ENTRA.sb.auth.signInWithPassword({
+    email: f.email.value.trim(), password: f.password.value,
+  });
+  if (error) return showMsg('❌ ' + error.message);
+  await afterLogin();
+};
+
+document.getElementById('form-signup').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const role = f.querySelector('input[name=role]:checked').value;
+  const { data, error } = await ENTRA.sb.auth.signUp({
+    email: f.email.value.trim(),
+    password: f.password.value,
+    options: { data: { full_name: f.full_name.value.trim(), role } },
+  });
+  if (error) return showMsg('❌ ' + error.message);
+  if (data.session) return afterLogin(); // email confirmation disabled
+  showMsg('📬 Check your inbox to confirm the email, then sign in. ' +
+          '(For instant testing: Supabase → Authentication → Providers → Email → turn off "Confirm email".)');
+};
+
+document.getElementById('form-magic').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  const { error } = await ENTRA.sb.auth.signInWithOtp({
+    email: f.email.value.trim(),
+    options: { emailRedirectTo: location.origin },
+  });
+  if (error) return showMsg('❌ ' + error.message);
+  showMsg('📬 Magic link sent — check your inbox.');
+};
+
+(async () => {
+  await mountNav('/login.html');
+  if (!ENTRA.ready || !ENTRA.sb) return;
+  // Already signed in? Route straight away.
+  const { data: { session } } = await ENTRA.sb.auth.getSession();
+  if (session) await afterLogin();
+})();
+</script>
+</body>
+</html>
