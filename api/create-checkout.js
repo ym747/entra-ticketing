@@ -80,7 +80,7 @@ module.exports = async (req, res) => {
     const { data: oid, error: rpcErr } = await supabase.rpc('create_pending_order', {
       p_event_id: event.id,
       p_buyer_email: buyer_email,
-      p_buyer_user_id,
+      p_buyer_user_id: buyer_user_id,
       p_items: cleanItems,
     });
     if (rpcErr || !oid) {
