@@ -11,8 +11,8 @@
  * Those go in Vercel → Project Settings → Environment Variables.
  */
 window.ENTRA_CONFIG = {
-  SUPABASE_URL: 'PASTE_YOUR_SUPABASE_URL',            // e.g. https://abcd1234.supabase.co
-  SUPABASE_ANON_KEY: 'PASTE_YOUR_SUPABASE_ANON_KEY',  // Project Settings → API → anon public
+  SUPABASE_URL: 'https://bxphasklqzxkrzbqmugs.supabase.co',            // e.g. https://abcd1234.supabase.co
+  SUPABASE_ANON_KEY: 'sb_publishable_wWGLtR8mBytqbUeIxlsIJQ__smM7VHb',  // Project Settings → API → anon public
   STRIPE_PUBLISHABLE_KEY: 'pk_test_PASTE_YOURS',      // Stripe Dashboard → Developers → API keys
 
   // Display-only copy of the fee (server env is authoritative):
