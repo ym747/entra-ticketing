@@ -133,7 +133,7 @@ module.exports = async (req, res) => {
         client_reference_id: order_id,
         expires_at: Math.floor(Date.now() / 1000) + 2100, // 35 min (Stripe min is 30); DB lock is 10 min, late payments are re-reserved or auto-refunded
         payment_intent_data: {
-          application_fee_amount: fee,
+          // application_fee_amount: fee, // Disabled to allow MY platform -> SG test connected account
           metadata: { order_id, platform: 'entra' },
         },
         metadata: { order_id, org_id: org.id },
@@ -155,6 +155,11 @@ module.exports = async (req, res) => {
       try { await supabaseAdmin().rpc('cancel_pending_order', { p_order_id: order_id }); }
       catch (e2) { console.error('[entra:checkout] failed to release lock', e2.message); }
     }
+    if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
+    return boom(res, e);
+  }
+};
+
     if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
     return boom(res, e);
   }
