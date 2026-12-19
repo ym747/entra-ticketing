@@ -119,9 +119,16 @@ async function render() {
   for (const o of sorted) for (const t of (o.tickets || [])) qrs.push(t);
   slots.forEach((slot, i) => { const c = qrCanvas(qrs[i].qr_hash); if (c) slot.appendChild(c); });
 
-  // Keep polling while any order is still pending confirmation.
+  // Keep polling while any order is still pending confirmation,
+  // and ask the backend to verify directly with Stripe as a fallback.
   clearTimeout(pollTimer);
-  if ((orders || []).some((o) => o.status === 'pending')) {
+  const pendingOrders = (orders || []).filter((o) => o.status === 'pending');
+  if (pendingOrders.length > 0) {
+    Promise.all(
+      pendingOrders.map((o) =>
+        fetch(`/api/confirm-order?order=${encodeURIComponent(o.id)}`).catch(() => {})
+      )
+    );
     pollTimer = setTimeout(render, 3000);
   }
 }
@@ -150,3 +157,4 @@ main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err')
 </script>
 </body>
 </html>
+
