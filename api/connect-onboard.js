@@ -43,6 +43,24 @@ module.exports = async (req, res) => {
       console.log('[entra:connect] created', acctId, 'for org', org.id);
     }
 
+    /* 1.5 Sync live status from Stripe -> Supabase ------------------ */
+    const liveAcct = await stripe.accounts.retrieve(acctId);
+    await supabase.from('organizations')
+      .update({
+        charges_enabled: liveAcct.charges_enabled,
+        payouts_enabled: liveAcct.payouts_enabled,
+      })
+      .eq('id', org.id);
+
+    if (liveAcct.charges_enabled) {
+      return ok(res, {
+        account_id: acctId,
+        charges_enabled: true,
+        payouts_enabled: liveAcct.payouts_enabled,
+        org_name: org.name,
+      });
+    }
+
     /* 2. Hosted onboarding link (Standard accounts don't use Embedded Components) */
     const origin = req.headers.origin || 'https://entra-ticketing-black.vercel.app';
     const accountLink = await stripe.accountLinks.create({
@@ -55,7 +73,8 @@ module.exports = async (req, res) => {
     return ok(res, {
       account_id: acctId,
       onboarding_url: accountLink.url,
-      charges_enabled: org.charges_enabled,
+      charges_enabled: liveAcct.charges_enabled,
+      payouts_enabled: liveAcct.payouts_enabled,
       org_name: org.name,
     });
   } catch (e) {
