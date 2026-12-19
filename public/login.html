@@ -37,7 +37,11 @@
     <!-- SIGN IN -->
     <form id="form-signin" class="space-y-4">
       <div><label class="label">Email</label><input name="email" type="email" class="input" required autocomplete="email"></div>
-      <div><label class="label">Password</label><input name="password" type="password" class="input" required autocomplete="current-password"></div>
+      <div>
+        <label class="label">Password</label>
+        <input name="password" type="password" class="input" required autocomplete="current-password">
+        <button type="button" id="forgot-password-btn" class="text-xs text-lav hover:text-[color:var(--volt)] mt-2 block">Forgot password?</button>
+      </div>
       <button class="btn btn-volt w-full" type="submit">Sign in</button>
     </form>
 
@@ -150,6 +154,18 @@ document.getElementById('form-magic').onsubmit = async (ev) => {
   showMsg('📬 Magic link sent — check your inbox.');
 };
 
+document.getElementById('forgot-password-btn').onclick = async () => {
+  const email = document.querySelector('#form-signin input[name="email"]').value.trim();
+  if (!email) {
+    return showMsg('⚠️ Type your email address above first, then click Forgot password.');
+  }
+  const { error } = await ENTRA.sb.auth.resetPasswordForEmail(email, {
+    redirectTo: `${location.origin}/reset-password.html`,
+  });
+  if (error) return showMsg('❌ ' + error.message);
+  showMsg('📬 Password reset link sent! Check your inbox.');
+};
+
 (async () => {
   await mountNav('/login.html');
   if (!ENTRA.ready || !ENTRA.sb) return;
@@ -160,3 +176,4 @@ document.getElementById('form-magic').onsubmit = async (ev) => {
 </script>
 </body>
 </html>
+
