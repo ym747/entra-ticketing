@@ -55,6 +55,11 @@ async function startConnectOnboarding(btn) {
   }
   try {
     const r = await window.api('/api/connect-onboard', { method: 'POST' });
+    if (r.charges_enabled) {
+      toast('Stripe onboarding complete!', 'ok');
+      await load();
+      return;
+    }
     if (!r.onboarding_url) throw new Error(r.error || 'No onboarding_url returned');
     window.location.href = r.onboarding_url;
   } catch (e) {
@@ -200,6 +205,22 @@ async function ensureOrg() {
 /* ---------- load ---------- */
 async function load() {
   const org = await ensureOrg();
+
+  /* Auto-sync Stripe status when returning from onboarding or if not yet live */
+  const params = new URLSearchParams(location.search);
+  const cameBackFromStripe = params.get('stripe_onboarded') === '1';
+  if (org.stripe_account_id && !org.charges_enabled) {
+    try {
+      const sync = await window.api('/api/connect-onboard', { method: 'POST' });
+      if (sync.charges_enabled) {
+        org.charges_enabled = true;
+        org.payouts_enabled = sync.payouts_enabled;
+        if (cameBackFromStripe) toast('Stripe onboarding complete!', 'ok');
+      }
+    } catch {}
+    if (cameBackFromStripe) history.replaceState({}, '', '/merchant/dashboard.html');
+  }
+
   document.getElementById('orgline').textContent = org.name +
     (org.stripe_account_id ? ' · ' + org.stripe_account_id : '');
   renderStripeSection(org);
@@ -224,3 +245,4 @@ main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err')
 </script>
 </body>
 </html>
+
