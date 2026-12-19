@@ -150,10 +150,7 @@ module.exports = async (req, res) => {
       try { await supabaseAdmin().rpc('cancel_pending_order', { p_order_id: order_id }); }
       catch (e2) { console.error('[entra:checkout] failed to release lock', e2.message); }
     }
-    if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
-    return boom(res, e);
-  }
-};
+
 
     if (e && e.type === 'StripeInvalidRequestError') return bad(res, `Stripe: ${e.message}`);
     return boom(res, e);
