@@ -45,32 +45,24 @@
 
 <script src="/assets/entra.js"></script>
 <script>
-let stripePk = (window.ENTRA_CONFIG || {}).STRIPE_PUBLISHABLE_KEY || '';
-let stripeOk = stripePk && !stripePk.includes('PASTE');
-
-/* ---------- Stripe Connect Embedded Components ---------- */
-async function mountConnect(org) {
-  const box = document.getElementById('stripe-section');
+/* ---------- Stripe Connect Hosted Onboarding (Standard Accounts) ---------- */
+async function startConnectOnboarding(btn) {
+  const statusEl = document.getElementById('connect-status');
+  statusEl.innerHTML = '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Connecting to Stripe…';
+  }
   try {
-    const stripe = await Stripe(stripePk);
-    const cs = async () => {
-      const r = await window.api('/api/connect-onboard', { method: 'POST' });
-      if (!r.client_secret) throw new Error(r.error || 'No client_secret');
-      return r.client_secret;
-    };
-    // Prime the secret once so failures surface as a clear toast.
-    await cs();
-    const components = await stripe.initEmbeddedComponents({ fetchClientSecret: cs });
-
-    const onboarding = components.create('accountOnboarding');
-    onboarding.mount(document.getElementById('connect-mount'));
-    onboarding.on('sessionExpired', () => { toast('Onboarding session expired — reloading.', 'err'); setTimeout(() => location.reload(), 900); });
-
-    const banner = components.create('notificationBanner');
-    banner.mount(document.getElementById('banner-mount'));
+    const r = await window.api('/api/connect-onboard', { method: 'POST' });
+    if (!r.onboarding_url) throw new Error(r.error || 'No onboarding_url returned');
+    window.location.href = r.onboarding_url;
   } catch (e) {
-    box.querySelector('#connect-status').innerHTML =
-      `<p class="text-sm text-[#fca5a5]">Connect failed: ${esc(e.message)}</p>`;
+    statusEl.innerHTML = `<p class="text-sm text-[#fca5a5]">Connect failed: ${esc(e.message)}</p>`;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Complete Stripe onboarding →';
+    }
   }
 }
 
@@ -81,7 +73,7 @@ function renderStripeSection(org) {
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div>
         <h2 class="text-lg font-bold">Payments — Stripe Connect</h2>
-        <p class="text-lav text-sm">${live ? 'Your account can receive payments. Payouts to your bank run on your Stripe schedule.' : 'Complete onboarding once to receive payments. No sensitive data ever touches ENTRA servers.'}</p>
+        <p class="text-lav text-sm">${live ? 'Your account can receive payments. Payouts to your bank run on your Stripe schedule.' : 'Complete onboarding once on Stripe to receive payments. No sensitive data ever touches ENTRA servers.'}</p>
       </div>
       <div class="flex gap-2">
         ${live ? '<span class="chip chip-ok">Charges live</span>' : '<span class="chip chip-warn">Onboarding required</span>'}
@@ -90,11 +82,16 @@ function renderStripeSection(org) {
       </div>
     </div>
     <div id="connect-status" class="mb-3"></div>
-    <div id="banner-mount" class="mb-3"></div>
-    ${live ? '' : '<div id="connect-mount" class="rounded-xl bg-white p-2 min-h-[420px]"></div>'}
-    ${live ? '<div id="connect-mount" class="hidden"></div>' : ''}
+    ${live ? '' : `
+      <button id="btn-onboard" class="btn btn-volt">
+        Complete Stripe onboarding →
+      </button>
+    `}
   `;
-  if (!live) mountConnect(org);
+  if (!live) {
+    const btn = document.getElementById('btn-onboard');
+    btn.onclick = () => startConnectOnboarding(btn);
+  }
 }
 
 /* ---------- Stats from the ledger ---------- */
@@ -222,6 +219,11 @@ async function main() {
   if (!auth) return;
   await load();
 }
+main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>
+
 main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
 </script>
 </body>
