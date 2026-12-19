@@ -142,6 +142,7 @@ async function renderEvents(events) {
           <p class="text-lav text-sm mt-1">${esc(fmtDate(e.event_date))} · ${esc(e.venue || 'TBA')}</p>
         </div>
         <div class="flex items-center gap-2">
+          <a href="/merchant/create-event.html?id=${encodeURIComponent(e.id)}" class="btn btn-ghost !py-2 text-sm">Edit</a>
           <a href="/event.html?slug=${encodeURIComponent(e.slug)}" target="_blank" class="btn btn-ghost !py-2 text-sm">View page</a>
           <button class="btn ${pub ? 'btn-ghost' : 'btn-volt'} !py-2 text-sm" data-toggle="${e.id}" data-next="${pub ? 'draft' : 'published'}">
             ${pub ? 'Unpublish' : 'Publish'}
