@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
     ] = await Promise.all([
       supabase.from('organizations').select('*').order('created_at', { ascending: false }),
       supabase.from('events').select('id, title, event_date, venue, organizer, org_id, created_at').order('event_date', { ascending: false }),
-      supabase.from('orders').select('id, status, buyer_email, total_cents, created_at, event_id, events(title)').order('created_at', { ascending: false }).limit(200),
+      supabase.from('orders').select('*, events(title)').order('created_at', { ascending: false }).limit(200),
       supabase.from('tickets').select('id, order_id, checked_in, created_at'),
     ]);
 
@@ -62,14 +62,21 @@ module.exports = async (req, res) => {
     if (ordErr) throw ordErr;
     if (tktErr) throw tktErr;
 
-    const allOrders = orders || [];
-    const paidOrders = allOrders.filter((o) => o.status === 'paid');
-    const refundedOrders = allOrders.filter((o) => o.status === 'refunded');
+    const getOrderCents = (o) =>
+      Number(o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0)) || 0;
+
+    const normalizedOrders = (orders || []).map((o) => ({
+      ...o,
+      total_cents: getOrderCents(o),
+    }));
+
+    const paidOrders = normalizedOrders.filter((o) => o.status === 'paid');
+    const refundedOrders = normalizedOrders.filter((o) => o.status === 'refunded');
     const uniqueBuyers = new Set(
       paidOrders.map((o) => String(o.buyer_email || '').toLowerCase()).filter(Boolean)
     );
 
-    const gmvCents = paidOrders.reduce((sum, o) => sum + (Number(o.total_cents) || 0), 0);
+    const gmvCents = paidOrders.reduce((sum, o) => sum + o.total_cents, 0);
 
     return ok(res, {
       admin: { email: adminUser.email },
@@ -86,9 +93,10 @@ module.exports = async (req, res) => {
       },
       organizations: orgs || [],
       events: events || [],
-      orders: allOrders,
+      orders: normalizedOrders,
     });
   } catch (e) {
     return boom(res, e);
   }
 };
+
