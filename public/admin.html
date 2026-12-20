@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Console · ENTRA</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/assets/config.js"></script>
+<link rel="stylesheet" href="/assets/theme.css">
+</head>
+<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
+<div id="chrome-nav"></div>
+
+<main class="max-w-6xl mx-auto px-4 pb-24">
+  <div class="flex flex-wrap items-center justify-between gap-4 mt-10 mb-8">
+    <div>
+      <span class="chip chip-volt mb-2 inline-block">Super Admin</span>
+      <h1 class="text-3xl md:text-4xl font-bold tracking-tight">ENTRA Control Center</h1>
+      <p id="admin-sub" class="text-lav text-sm mt-1">Loading platform data…</p>
+    </div>
+    <button id="refresh-btn" class="btn btn-volt text-sm">Refresh data</button>
+  </div>
+
+  <!-- Auth / Error Gate -->
+  <div id="gate" class="hidden panel p-12 text-center">
+    <p id="gate-title" class="text-xl font-bold">Access restricted</p>
+    <p id="gate-msg" class="text-lav mt-2 text-sm">Please sign in with an ENTRA admin account.</p>
+    <a id="gate-cta" href="/login.html?next=%2Fadmin.html" class="btn btn-volt mt-6">Sign in</a>
+  </div>
+
+  <!-- Main Dashboard -->
+  <div id="app" class="hidden space-y-8">
+    <!-- Top Stats -->
+    <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">Merchants</p>
+        <p id="s-merchants" class="text-2xl font-bold mt-1">0</p>
+        <p id="s-connected" class="text-xs text-[#E8FF5A] mt-0.5">0 Stripe ready</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">Buyers</p>
+        <p id="s-buyers" class="text-2xl font-bold mt-1">0</p>
+        <p class="text-xs text-lav mt-0.5">unique paid</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">Events</p>
+        <p id="s-events" class="text-2xl font-bold mt-1">0</p>
+        <p class="text-xs text-lav mt-0.5">total listed</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">Paid Orders</p>
+        <p id="s-orders" class="text-2xl font-bold mt-1">0</p>
+        <p id="s-refunded" class="text-xs text-[#FF4F5E] mt-0.5">0 refunded</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">Tickets Sold</p>
+        <p id="s-tickets" class="text-2xl font-bold mt-1">0</p>
+        <p id="s-checked" class="text-xs text-lav mt-0.5">0 checked in</p>
+      </div>
+      <div class="panel p-4">
+        <p class="text-lav text-xs uppercase tracking-wider">GMV</p>
+        <p id="s-gmv" class="text-2xl font-bold mt-1 text-[#E8FF5A]">RM 0</p>
+        <p class="text-xs text-lav mt-0.5">gross paid</p>
+      </div>
+    </section>
+
+    <!-- Tabs & Search -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex gap-2">
+        <button data-tab="orders" class="tab-btn chip chip-volt cursor-pointer">Orders &amp; Buyers</button>
+        <button data-tab="merchants" class="tab-btn chip cursor-pointer">Merchants</button>
+        <button data-tab="events" class="tab-btn chip cursor-pointer">Events</button>
+      </div>
+      <input id="search" type="search" placeholder="Search email, order ID, org, or event…"
+        class="w-full sm:w-72 bg-ink2 border border-white/15 rounded-lg px-3 py-2 text-sm text-white placeholder-lav/60 focus:outline-none focus:border-volt">
+    </div>
+
+    <!-- Orders & Buyers Table -->
+    <section id="tab-orders" class="tab-panel panel overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-white/10 text-lav text-xs uppercase tracking-wider">
+          <tr>
+            <th class="p-4">Order ID</th>
+            <th class="p-4">Buyer Email</th>
+            <th class="p-4">Event</th>
+            <th class="p-4">Status</th>
+            <th class="p-4 text-right">Amount</th>
+            <th class="p-4 text-right">Date</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-orders" class="divide-y divide-white/5"></tbody>
+      </table>
+    </section>
+
+    <!-- Merchants Table -->
+    <section id="tab-merchants" class="tab-panel hidden panel overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-white/10 text-lav text-xs uppercase tracking-wider">
+          <tr>
+            <th class="p-4">Organization</th>
+            <th class="p-4">Stripe Connect</th>
+            <th class="p-4">Events</th>
+            <th class="p-4 text-right">Created</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-merchants" class="divide-y divide-white/5"></tbody>
+      </table>
+    </section>
+
+    <!-- Events Table -->
+    <section id="tab-events" class="tab-panel hidden panel overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-white/10 text-lav text-xs uppercase tracking-wider">
+          <tr>
+            <th class="p-4">Event</th>
+            <th class="p-4">Organizer</th>
+            <th class="p-4">Venue</th>
+            <th class="p-4 text-right">Date</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-events" class="divide-y divide-white/5"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<script src="/assets/entra.js"></script>
+<script>
+let STATE = { organizations: [], events: [], orders: [], stats: {} };
+let ACTIVE_TAB = 'orders';
+
+function fmtMoney(cents) {
+  return 'RM ' + ((Number(cents) || 0) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function statusChip(s) {
+  if (s === 'paid') return '<span class="chip chip-ok">Paid</span>';
+  if (s === 'refunded') return '<span class="chip chip-err">Refunded</span>';
+  if (s === 'pending') return '<span class="chip chip-warn">Pending</span>';
+  return `<span class="chip">${esc(s || 'unknown')}</span>`;
+}
+
+function renderTables() {
+  const q = (document.getElementById('search').value || '').trim().toLowerCase();
+
+  // Orders
+  const orders = STATE.orders.filter((o) => {
+    if (!q) return true;
+    return [o.id, o.buyer_email, o.events?.title, o.status].join(' ').toLowerCase().includes(q);
+  });
+  document.getElementById('tbody-orders').innerHTML = orders.length
+    ? orders.map((o) => `
+      <tr class="hover:bg-white/5">
+        <td class="p-4 font-mono text-xs text-lav">${esc(String(o.id || '').slice(0, 8))}…</td>
+        <td class="p-4">${esc(o.buyer_email || '—')}</td>
+        <td class="p-4">${esc(o.events?.title || '—')}</td>
+        <td class="p-4">${statusChip(o.status)}</td>
+        <td class="p-4 text-right font-bold">${fmtMoney(o.total_cents)}</td>
+        <td class="p-4 text-right text-lav text-xs">${esc(fmtDate(o.created_at))}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="p-8 text-center text-lav">No matching orders.</td></tr>';
+
+  // Merchants
+  const evCount = {};
+  for (const e of STATE.events) {
+    if (e.org_id) evCount[e.org_id] = (evCount[e.org_id] || 0) + 1;
+  }
+  const orgs = STATE.organizations.filter((o) => {
+    if (!q) return true;
+    return [o.id, o.name, o.stripe_account_id].join(' ').toLowerCase().includes(q);
+  });
+  document.getElementById('tbody-merchants').innerHTML = orgs.length
+    ? orgs.map((o) => `
+      <tr class="hover:bg-white/5">
+        <td class="p-4 font-bold">${esc(o.name || o.id)}</td>
+        <td class="p-4">${o.stripe_account_id
+          ? `<span class="chip chip-ok font-mono text-xs">${esc(o.stripe_account_id)}</span>`
+          : '<span class="chip chip-warn">Not connected</span>'}</td>
+        <td class="p-4">${evCount[o.id] || 0}</td>
+        <td class="p-4 text-right text-lav text-xs">${esc(fmtDate(o.created_at))}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="p-8 text-center text-lav">No matching merchants.</td></tr>';
+
+  // Events
+  const events = STATE.events.filter((e) => {
+    if (!q) return true;
+    return [e.title, e.organizer, e.venue].join(' ').toLowerCase().includes(q);
+  });
+  document.getElementById('tbody-events').innerHTML = events.length
+    ? events.map((e) => `
+      <tr class="hover:bg-white/5">
+        <td class="p-4 font-bold">${esc(e.title)}</td>
+        <td class="p-4 text-lav">${esc(e.organizer || 'ENTRA')}</td>
+        <td class="p-4 text-lav">${esc(e.venue || 'TBA')}</td>
+        <td class="p-4 text-right text-lav text-xs">${esc(fmtDate(e.event_date))}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="4" class="p-8 text-center text-lav">No matching events.</td></tr>';
+}
+
+function showGate(title, msg, showBtn = true) {
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('gate').classList.remove('hidden');
+  document.getElementById('gate-title').textContent = title;
+  document.getElementById('gate-msg').textContent = msg;
+  document.getElementById('gate-cta').classList.toggle('hidden', !showBtn);
+}
+
+async function loadData() {
+  const { data: { session } } = await ENTRA.sb.auth.getSession();
+  if (!session) {
+    showGate('Sign in required', 'Sign in with an ENTRA admin email to open the control center.');
+    return;
+  }
+
+  const res = await fetch('/api/admin-overview', {
+    headers: { Authorization: 'Bearer ' + session.access_token },
+  });
+  const payload = await res.json().catch(() => ({}));
+
+  if (res.status === 403) {
+    showGate('Access denied', `Signed in as ${session.user.email}, which is not in ADMIN_EMAILS.`, false);
+    document.getElementById('admin-sub').textContent = 'Restricted';
+    return;
+  }
+  if (!res.ok) {
+    showGate('Failed to load', payload.error || ('HTTP ' + res.status), false);
+    return;
+  }
+
+  STATE = payload;
+  const s = payload.stats || {};
+  document.getElementById('admin-sub').textContent = `Signed in as ${payload.admin?.email || session.user.email}`;
+  document.getElementById('s-merchants').textContent = s.total_merchants ?? 0;
+  document.getElementById('s-connected').textContent = `${s.connected_merchants ?? 0} Stripe ready`;
+  document.getElementById('s-buyers').textContent = s.total_buyers ?? 0;
+  document.getElementById('s-events').textContent = s.total_events ?? 0;
+  document.getElementById('s-orders').textContent = s.paid_orders ?? 0;
+  document.getElementById('s-refunded').textContent = `${s.refunded_orders ?? 0} refunded`;
+  document.getElementById('s-tickets').textContent = s.tickets_sold ?? 0;
+  document.getElementById('s-checked').textContent = `${s.checked_in ?? 0} checked in`;
+  document.getElementById('s-gmv').textContent = fmtMoney(s.gmv_cents);
+
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  renderTables();
+}
+
+async function main() {
+  await mountNav('/admin.html');
+  if (!ENTRA.ready || !ENTRA.sb) return;
+
+  document.getElementById('refresh-btn').addEventListener('click', loadData);
+  document.getElementById('search').addEventListener('input', renderTables);
+
+  document.querySelectorAll('.tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ACTIVE_TAB = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('chip-volt', b.dataset.tab === ACTIVE_TAB));
+      document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== 'tab-' + ACTIVE_TAB));
+    });
+  });
+
+  await loadData();
+}
+
+main().catch((e) => { console.error(e); toast('Admin page error: ' + e.message, 'err'); });
+</script>
+</body>
+</html>
