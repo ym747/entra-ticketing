@@ -274,7 +274,7 @@ async function openOrderDrawer(orderId) {
   modal.classList.remove('hidden');
 
   document.getElementById('om-resend').onclick = async () => {
-    const res = await fetch('/api/admin-resend-ticket', {
+    const res = await fetch('/api/admin?action=resend-ticket', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
       body: JSON.stringify({ order_id: orderId }),
@@ -284,7 +284,7 @@ async function openOrderDrawer(orderId) {
     toast('Ticket email resent!', 'ok');
   };
 
-  const res = await fetch(`/api/admin-order-tickets?order_id=${encodeURIComponent(orderId)}`, {
+  const res = await fetch(`/api/admin?action=order-tickets&order_id=${encodeURIComponent(orderId)}`, {
     headers: { Authorization: 'Bearer ' + TOKEN },
   });
   const p = await res.json().catch(() => ({}));
@@ -312,7 +312,7 @@ async function openOrderDrawer(orderId) {
 }
 
 async function toggleTicketCheckin(ticketId, nextState, orderId) {
-  const res = await fetch('/api/admin-order-tickets', {
+  const res = await fetch('/api/admin?action=order-tickets', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ ticket_id: ticketId, checked_in: nextState }),
@@ -326,7 +326,7 @@ async function toggleTicketCheckin(ticketId, nextState, orderId) {
 
 async function refundOrder(orderId) {
   if (!confirm('Refund this order via Stripe and void all linked QR tickets?')) return;
-  const res = await fetch('/api/admin-refund-order', {
+  const res = await fetch('/api/admin?action=refund-order', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ order_id: orderId }),
@@ -339,7 +339,7 @@ async function refundOrder(orderId) {
 
 async function toggleOrgSuspension(orgId, nextSuspended) {
   if (!confirm(`Are you sure you want to ${nextSuspended ? 'suspend' : 'restore'} this merchant?`)) return;
-  const res = await fetch('/api/admin-update-org', {
+  const res = await fetch('/api/admin?action=update-org', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ org_id: orgId, is_suspended: nextSuspended }),
@@ -356,7 +356,7 @@ async function editOrgFee(orgId, currentBps) {
   if (input === null) return;
   const pct = Number(input);
   if (Number.isNaN(pct) || pct < 0 || pct > 30) return toast('Enter a number between 0 and 30', 'err');
-  const res = await fetch('/api/admin-update-org', {
+  const res = await fetch('/api/admin?action=update-org', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ org_id: orgId, fee_bps: Math.round(pct * 100) }),
@@ -369,7 +369,7 @@ async function editOrgFee(orgId, currentBps) {
 
 async function checkStripeStatus(accountId) {
   toast('Checking Stripe…', 'ok');
-  const res = await fetch(`/api/admin-stripe-status?account_id=${encodeURIComponent(accountId)}`, {
+  const res = await fetch(`/api/admin?action=stripe-status&account_id=${encodeURIComponent(accountId)}`, {
     headers: { Authorization: 'Bearer ' + TOKEN },
   });
   const p = await res.json().catch(() => ({}));
@@ -384,7 +384,7 @@ async function checkStripeStatus(accountId) {
 }
 
 async function toggleEventStatus(eventId, nextStatus) {
-  const res = await fetch('/api/admin-toggle-event', {
+  const res = await fetch('/api/admin?action=toggle-event', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ event_id: eventId, status: nextStatus }),
@@ -516,7 +516,7 @@ async function loadData() {
   if (!session) return showGate('Sign in required', 'Sign in with an ENTRA admin email to open the control center.');
   TOKEN = session.access_token;
 
-  const res = await fetch('/api/admin-overview', { headers: { Authorization: 'Bearer ' + TOKEN } });
+  const res = await fetch('/api/admin?action=overview', { headers: { Authorization: 'Bearer ' + TOKEN } });
   const payload = await res.json().catch(() => ({}));
 
   if (res.status === 403) {
@@ -572,7 +572,7 @@ async function main() {
     btn.disabled = true;
     btn.textContent = 'Sending…';
     try {
-      const res = await fetch('/api/admin-send-email', {
+      const res = await fetch('/api/admin?action=send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
         body: JSON.stringify({ to, fromEmail, subject, message }),
