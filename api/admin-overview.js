@@ -1,37 +1,9 @@
 /**
  * ENTRA — GET /api/admin-overview
- * Super-admin endpoint: uses select('*') on every table so it never crashes
- * on column name differences.
+ * Super-admin endpoint: uses select('*') on every table + returns admin_logs.
  */
 const { ok, supabaseAdmin } = require('../lib/server');
-
-async function requireAdmin(req, res) {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-  if (!token) {
-    res.status(401).json({ error: 'Missing auth token' });
-    return null;
-  }
-
-  const supabase = supabaseAdmin();
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user) {
-    res.status(401).json({ error: 'Invalid or expired session' });
-    return null;
-  }
-
-  const allowed = String(process.env.ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (!allowed.includes(String(user.email || '').toLowerCase())) {
-    res.status(403).json({ error: 'Forbidden — admin access only' });
-    return null;
-  }
-
-  return user;
-}
+const { requireAdmin } = require('../lib/admin-auth');
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') {
@@ -44,11 +16,12 @@ module.exports = async (req, res) => {
 
     const supabase = supabaseAdmin();
 
-    const [orgsRes, eventsRes, ordersRes, ticketsRes] = await Promise.all([
+    const [orgsRes, eventsRes, ordersRes, ticketsRes, logsRes] = await Promise.all([
       supabase.from('organizations').select('*'),
       supabase.from('events').select('*'),
       supabase.from('orders').select('*, events(title)').limit(200),
       supabase.from('tickets').select('*'),
+      supabase.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
 
     if (orgsRes.error) return res.status(500).json({ error: 'organizations: ' + orgsRes.error.message });
@@ -60,6 +33,7 @@ module.exports = async (req, res) => {
     const events = eventsRes.data || [];
     const orders = ordersRes.data || [];
     const tickets = ticketsRes.data || [];
+    const logs = logsRes.error ? [] : (logsRes.data || []);
 
     const getOrderCents = (o) =>
       Number(o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0)) || 0;
@@ -96,6 +70,7 @@ module.exports = async (req, res) => {
       organizations: orgs,
       events,
       orders: normalizedOrders,
+      logs,
     });
   } catch (e) {
     return res.status(500).json({ error: e.message || 'Unknown error' });
