@@ -1,9 +1,9 @@
 /**
  * ENTRA — GET /api/admin-overview
- * Super-admin endpoint: verifies the caller's Supabase JWT against ADMIN_EMAILS
- * and returns platform totals, merchants, buyers, recent orders, and events.
+ * Super-admin endpoint: uses select('*') on every table so it never crashes
+ * on column name differences.
  */
-const { ok, boom, supabaseAdmin } = require('../lib/server');
+const { ok, supabaseAdmin } = require('../lib/server');
 
 async function requireAdmin(req, res) {
   const authHeader = req.headers.authorization || '';
@@ -44,33 +44,35 @@ module.exports = async (req, res) => {
 
     const supabase = supabaseAdmin();
 
-    // Fetch core platform tables in parallel
-    const [
-      { data: orgs, error: orgErr },
-      { data: events, error: evErr },
-      { data: orders, error: ordErr },
-      { data: tickets, error: tktErr },
-    ] = await Promise.all([
-      supabase.from('organizations').select('*').order('created_at', { ascending: false }),
-      supabase.from('events').select('id, title, event_date, venue, organizer, org_id, created_at').order('event_date', { ascending: false }),
-      supabase.from('orders').select('*, events(title)').order('created_at', { ascending: false }).limit(200),
-      supabase.from('tickets').select('id, order_id, checked_in, created_at'),
+    const [orgsRes, eventsRes, ordersRes, ticketsRes] = await Promise.all([
+      supabase.from('organizations').select('*'),
+      supabase.from('events').select('*'),
+      supabase.from('orders').select('*, events(title)').limit(200),
+      supabase.from('tickets').select('*'),
     ]);
 
-    if (orgErr) throw orgErr;
-    if (evErr) throw evErr;
-    if (ordErr) throw ordErr;
-    if (tktErr) throw tktErr;
+    if (orgsRes.error) return res.status(500).json({ error: 'organizations: ' + orgsRes.error.message });
+    if (eventsRes.error) return res.status(500).json({ error: 'events: ' + eventsRes.error.message });
+    if (ordersRes.error) return res.status(500).json({ error: 'orders: ' + ordersRes.error.message });
+    if (ticketsRes.error) return res.status(500).json({ error: 'tickets: ' + ticketsRes.error.message });
+
+    const orgs = orgsRes.data || [];
+    const events = eventsRes.data || [];
+    const orders = ordersRes.data || [];
+    const tickets = ticketsRes.data || [];
 
     const getOrderCents = (o) =>
       Number(o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0)) || 0;
 
-    const normalizedOrders = (orders || []).map((o) => ({
-      ...o,
-      total_cents: getOrderCents(o),
-    }));
+    const normalizedOrders = orders
+      .map((o) => ({
+        ...o,
+        total_cents: getOrderCents(o),
+        buyer_email: o.buyer_email || o.email || o.customer_email || '',
+      }))
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
-    const paidOrders = normalizedOrders.filter((o) => o.status === 'paid');
+    const paidOrders = normalizedOrders.filter((o) => o.status === 'paid' || o.status === 'completed');
     const refundedOrders = normalizedOrders.filter((o) => o.status === 'refunded');
     const uniqueBuyers = new Set(
       paidOrders.map((o) => String(o.buyer_email || '').toLowerCase()).filter(Boolean)
@@ -81,22 +83,23 @@ module.exports = async (req, res) => {
     return ok(res, {
       admin: { email: adminUser.email },
       stats: {
-        total_merchants: (orgs || []).length,
-        connected_merchants: (orgs || []).filter((o) => Boolean(o.stripe_account_id)).length,
+        total_merchants: orgs.length,
+        connected_merchants: orgs.filter((o) => Boolean(o.stripe_account_id)).length,
         total_buyers: uniqueBuyers.size,
-        total_events: (events || []).length,
+        total_events: events.length,
         paid_orders: paidOrders.length,
         refunded_orders: refundedOrders.length,
-        tickets_sold: (tickets || []).length,
-        checked_in: (tickets || []).filter((t) => t.checked_in).length,
+        tickets_sold: tickets.length,
+        checked_in: tickets.filter((t) => Boolean(t.checked_in || t.used_at || t.status === 'used')).length,
         gmv_cents: gmvCents,
       },
-      organizations: orgs || [],
-      events: events || [],
+      organizations: orgs,
+      events,
       orders: normalizedOrders,
     });
   } catch (e) {
-    return boom(res, e);
+    return res.status(500).json({ error: e.message || 'Unknown error' });
   }
 };
+
 
