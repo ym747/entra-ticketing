@@ -1,9 +1,30 @@
 /**
  * ENTRA — GET /api/admin-overview
- * Super-admin endpoint: uses select('*') on every table + returns admin_logs.
+ * Super-admin endpoint: uses select('*') on every table + computes order totals from items jsonb.
  */
 const { ok, supabaseAdmin } = require('../lib/server');
 const { requireAdmin } = require('../lib/admin-auth');
+
+function getOrderCents(o) {
+  // 1. Direct column fallback if ever added later
+  const direct = o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0);
+  if (Number(direct) > 0) return Number(direct);
+
+  // 2. Sum from items jsonb array
+  let items = o.items;
+  if (typeof items === 'string') {
+    try { items = JSON.parse(items); } catch { items = []; }
+  }
+  if (!Array.isArray(items)) return 0;
+
+  return items.reduce((sum, item) => {
+    const qty = Number(item.qty ?? item.quantity ?? 1) || 1;
+    const unitCents =
+      Number(item.price_cents ?? item.unit_price_cents ?? item.amount_cents ?? 0) ||
+      Math.round((Number(item.price ?? item.unit_price ?? item.amount ?? 0) || 0) * 100);
+    return sum + qty * unitCents;
+  }, 0);
+}
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') {
@@ -34,9 +55,6 @@ module.exports = async (req, res) => {
     const orders = ordersRes.data || [];
     const tickets = ticketsRes.data || [];
     const logs = logsRes.error ? [] : (logsRes.data || []);
-
-    const getOrderCents = (o) =>
-      Number(o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0)) || 0;
 
     const normalizedOrders = orders
       .map((o) => ({
@@ -76,5 +94,6 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: e.message || 'Unknown error' });
   }
 };
+
 
 
