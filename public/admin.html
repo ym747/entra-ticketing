@@ -203,6 +203,21 @@
   </div>
 </div>
 
+<!-- Order Tickets Drawer Modal -->
+<div id="order-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="panel w-full max-w-lg p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold">Order Tickets</h2>
+      <button onclick="document.getElementById('order-modal').classList.add('hidden')" class="text-lav hover:text-white text-xl">&times;</button>
+    </div>
+    <p id="om-meta" class="text-xs font-mono text-lav"></p>
+    <div id="om-tickets" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button id="om-resend" class="btn btn-volt text-sm">Resend Ticket Email</button>
+    </div>
+  </div>
+</div>
+
 <script src="/assets/entra.js"></script>
 <script>
 let STATE = { organizations: [], events: [], orders: [], logs: [], stats: {} };
@@ -249,6 +264,64 @@ function openEmailModal(to = '', subject = '') {
 
 function closeEmailModal() {
   document.getElementById('email-modal').classList.add('hidden');
+}
+
+async function openOrderDrawer(orderId) {
+  const modal = document.getElementById('order-modal');
+  const box = document.getElementById('om-tickets');
+  document.getElementById('om-meta').textContent = 'Order: ' + orderId;
+  box.innerHTML = '<p class="text-sm text-lav">Loading tickets…</p>';
+  modal.classList.remove('hidden');
+
+  document.getElementById('om-resend').onclick = async () => {
+    const res = await fetch('/api/admin-resend-ticket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
+      body: JSON.stringify({ order_id: orderId }),
+    });
+    const p = await res.json().catch(() => ({}));
+    if (!res.ok) return toast(p.error || 'Resend failed', 'err');
+    toast('Ticket email resent!', 'ok');
+  };
+
+  const res = await fetch(`/api/admin-order-tickets?order_id=${encodeURIComponent(orderId)}`, {
+    headers: { Authorization: 'Bearer ' + TOKEN },
+  });
+  const p = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    box.innerHTML = `<p class="text-sm text-signal">${esc(p.error || 'Failed to load tickets')}</p>`;
+    return;
+  }
+  const tickets = p.tickets || [];
+  box.innerHTML = tickets.length
+    ? tickets.map((t) => {
+        const used = Boolean(t.checked_in || t.used_at || t.status === 'used');
+        return `
+        <div class="flex items-center justify-between bg-ink2 border border-white/10 rounded-lg p-3">
+          <div>
+            <p class="font-mono text-xs">${esc(String(t.id).slice(0, 8))}… · ${esc(t.status || 'valid')}</p>
+            <p class="text-xs text-lav">${used ? 'Checked in' : 'Not checked in'}</p>
+          </div>
+          <button onclick="toggleTicketCheckin('${esc(t.id)}', ${!used}, '${esc(orderId)}')"
+            class="text-xs font-bold ${used ? 'text-signal' : 'text-volt'} hover:underline">
+            ${used ? 'Reset' : 'Check in'}
+          </button>
+        </div>`;
+      }).join('')
+    : '<p class="text-sm text-lav">No tickets linked to this order.</p>';
+}
+
+async function toggleTicketCheckin(ticketId, nextState, orderId) {
+  const res = await fetch('/api/admin-order-tickets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
+    body: JSON.stringify({ ticket_id: ticketId, checked_in: nextState }),
+  });
+  const p = await res.json().catch(() => ({}));
+  if (!res.ok) return toast(p.error || 'Update failed', 'err');
+  toast(nextState ? 'Checked in manually' : 'Check-in reset', 'ok');
+  await openOrderDrawer(orderId);
+  await loadData();
 }
 
 async function refundOrder(orderId) {
@@ -359,6 +432,7 @@ function renderTables() {
         <td class="p-4">${statusChip(o.status)}</td>
         <td class="p-4 text-right font-bold">${fmtMoney(o.total_cents)}</td>
         <td class="p-4 text-right space-x-3 whitespace-nowrap">
+          <button onclick="openOrderDrawer('${esc(o.id)}')" class="text-xs text-lav hover:text-white hover:underline">Tickets</button>
           ${o.buyer_email ? `<button onclick="openEmailModal('${esc(o.buyer_email)}', 'Your ENTRA Order')" class="text-xs text-volt hover:underline">Email</button>` : ''}
           ${(o.status === 'paid' || o.status === 'completed') ? `<button onclick="refundOrder('${esc(o.id)}')" class="text-xs text-signal hover:underline">Refund</button>` : ''}
         </td>
@@ -530,5 +604,6 @@ main().catch((e) => { console.error(e); toast('Admin page error: ' + e.message, 
 </script>
 </body>
 </html>
+
 
 
