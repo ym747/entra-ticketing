@@ -24,7 +24,10 @@
       <h1 class="text-3xl md:text-4xl font-bold tracking-tight">ENTRA Control Center</h1>
       <p id="admin-sub" class="text-lav text-sm mt-1">Loading platform data…</p>
     </div>
-    <button id="refresh-btn" class="btn btn-volt text-sm">Refresh data</button>
+    <div class="flex gap-2">
+      <button id="compose-btn" class="btn text-sm border border-white/20 hover:border-volt">Send Email</button>
+      <button id="refresh-btn" class="btn btn-volt text-sm">Refresh data</button>
+    </div>
   </div>
 
   <!-- Auth / Error Gate -->
@@ -91,7 +94,7 @@
             <th class="p-4">Event</th>
             <th class="p-4">Status</th>
             <th class="p-4 text-right">Amount</th>
-            <th class="p-4 text-right">Date</th>
+            <th class="p-4 text-right">Actions</th>
           </tr>
         </thead>
         <tbody id="tbody-orders" class="divide-y divide-white/5"></tbody>
@@ -105,8 +108,9 @@
           <tr>
             <th class="p-4">Organization</th>
             <th class="p-4">Stripe Connect</th>
+            <th class="p-4">Status</th>
             <th class="p-4">Events</th>
-            <th class="p-4 text-right">Created</th>
+            <th class="p-4 text-right">Actions</th>
           </tr>
         </thead>
         <tbody id="tbody-merchants" class="divide-y divide-white/5"></tbody>
@@ -130,10 +134,50 @@
   </div>
 </main>
 
+<!-- Compose Email Modal -->
+<div id="email-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="panel w-full max-w-lg p-6 space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold">Send Email via ENTRA</h2>
+      <button id="email-close" class="text-lav hover:text-white text-xl">&times;</button>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs text-lav uppercase tracking-wider">To</label>
+        <input id="em-to" type="email" placeholder="buyer@example.com"
+          class="w-full mt-1 bg-ink2 border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-volt">
+      </div>
+      <div>
+        <label class="text-xs text-lav uppercase tracking-wider">From</label>
+        <select id="em-from" class="w-full mt-1 bg-ink2 border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-volt">
+          <option value="ENTRA <admin@entra.sbs>">admin@entra.sbs</option>
+          <option value="ENTRA Support <support@entra.sbs>">support@entra.sbs</option>
+          <option value="Yugendran · ENTRA <yugendran1@entra.sbs>">yugendran1@entra.sbs</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-lav uppercase tracking-wider">Subject</label>
+        <input id="em-subject" type="text" placeholder="Important update about your ENTRA account"
+          class="w-full mt-1 bg-ink2 border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-volt">
+      </div>
+      <div>
+        <label class="text-xs text-lav uppercase tracking-wider">Message</label>
+        <textarea id="em-body" rows="5" placeholder="Write your message here…"
+          class="w-full mt-1 bg-ink2 border border-white/15 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-volt"></textarea>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button id="email-cancel" class="btn text-sm border border-white/15">Cancel</button>
+      <button id="email-send" class="btn btn-volt text-sm">Send Email</button>
+    </div>
+  </div>
+</div>
+
 <script src="/assets/entra.js"></script>
 <script>
 let STATE = { organizations: [], events: [], orders: [], stats: {} };
 let ACTIVE_TAB = 'orders';
+let TOKEN = '';
 
 function fmtMoney(cents) {
   return 'RM ' + ((Number(cents) || 0) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -144,6 +188,35 @@ function statusChip(s) {
   if (s === 'refunded') return '<span class="chip chip-err">Refunded</span>';
   if (s === 'pending') return '<span class="chip chip-warn">Pending</span>';
   return `<span class="chip">${esc(s || 'unknown')}</span>`;
+}
+
+function openEmailModal(to = '', subject = '') {
+  document.getElementById('em-to').value = to;
+  document.getElementById('em-subject').value = subject;
+  document.getElementById('em-body').value = '';
+  document.getElementById('email-modal').classList.remove('hidden');
+}
+
+function closeEmailModal() {
+  document.getElementById('email-modal').classList.add('hidden');
+}
+
+async function toggleOrgSuspension(orgId, nextSuspended) {
+  const label = nextSuspended ? 'suspend' : 'restore';
+  if (!confirm(`Are you sure you want to ${label} this merchant?`)) return;
+
+  const res = await fetch('/api/admin-toggle-org', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
+    body: JSON.stringify({ org_id: orgId, is_suspended: nextSuspended }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    toast(payload.error || 'Failed to update merchant', 'err');
+    return;
+  }
+  toast(nextSuspended ? 'Merchant suspended' : 'Merchant restored', 'ok');
+  await loadData();
 }
 
 function renderTables() {
@@ -162,7 +235,11 @@ function renderTables() {
         <td class="p-4">${esc(o.events?.title || '—')}</td>
         <td class="p-4">${statusChip(o.status)}</td>
         <td class="p-4 text-right font-bold">${fmtMoney(o.total_cents)}</td>
-        <td class="p-4 text-right text-lav text-xs">${esc(fmtDate(o.created_at))}</td>
+        <td class="p-4 text-right">
+          ${o.buyer_email
+            ? `<button onclick="openEmailModal('${esc(o.buyer_email)}', 'Your ENTRA Order')" class="text-xs text-volt hover:underline">Email</button>`
+            : '—'}
+        </td>
       </tr>`).join('')
     : '<tr><td colspan="6" class="p-8 text-center text-lav">No matching orders.</td></tr>';
 
@@ -182,10 +259,18 @@ function renderTables() {
         <td class="p-4">${o.stripe_account_id
           ? `<span class="chip chip-ok font-mono text-xs">${esc(o.stripe_account_id)}</span>`
           : '<span class="chip chip-warn">Not connected</span>'}</td>
+        <td class="p-4">${o.is_suspended
+          ? '<span class="chip chip-err">Suspended</span>'
+          : '<span class="chip chip-ok">Active</span>'}</td>
         <td class="p-4">${evCount[o.id] || 0}</td>
-        <td class="p-4 text-right text-lav text-xs">${esc(fmtDate(o.created_at))}</td>
+        <td class="p-4 text-right">
+          <button onclick="toggleOrgSuspension('${esc(o.id)}', ${!o.is_suspended})"
+            class="text-xs font-bold ${o.is_suspended ? 'text-volt' : 'text-signal'} hover:underline">
+            ${o.is_suspended ? 'Restore' : 'Suspend'}
+          </button>
+        </td>
       </tr>`).join('')
-    : '<tr><td colspan="4" class="p-8 text-center text-lav">No matching merchants.</td></tr>';
+    : '<tr><td colspan="5" class="p-8 text-center text-lav">No matching merchants.</td></tr>';
 
   // Events
   const events = STATE.events.filter((e) => {
@@ -217,9 +302,10 @@ async function loadData() {
     showGate('Sign in required', 'Sign in with an ENTRA admin email to open the control center.');
     return;
   }
+  TOKEN = session.access_token;
 
   const res = await fetch('/api/admin-overview', {
-    headers: { Authorization: 'Bearer ' + session.access_token },
+    headers: { Authorization: 'Bearer ' + TOKEN },
   });
   const payload = await res.json().catch(() => ({}));
 
@@ -257,6 +343,40 @@ async function main() {
 
   document.getElementById('refresh-btn').addEventListener('click', loadData);
   document.getElementById('search').addEventListener('input', renderTables);
+  document.getElementById('compose-btn').addEventListener('click', () => openEmailModal());
+  document.getElementById('email-close').addEventListener('click', closeEmailModal);
+  document.getElementById('email-cancel').addEventListener('click', closeEmailModal);
+
+  document.getElementById('email-send').addEventListener('click', async () => {
+    const to = document.getElementById('em-to').value.trim();
+    const fromEmail = document.getElementById('em-from').value;
+    const subject = document.getElementById('em-subject').value.trim();
+    const message = document.getElementById('em-body').value.trim();
+    if (!to || !subject || !message) {
+      toast('Fill in recipient, subject, and message', 'err');
+      return;
+    }
+
+    const btn = document.getElementById('email-send');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('/api/admin-send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
+        body: JSON.stringify({ to, fromEmail, subject, message }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || 'Send failed');
+      toast('Email sent!', 'ok');
+      closeEmailModal();
+    } catch (e) {
+      toast(e.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send Email';
+    }
+  });
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -273,3 +393,4 @@ main().catch((e) => { console.error(e); toast('Admin page error: ' + e.message, 
 </script>
 </body>
 </html>
+
