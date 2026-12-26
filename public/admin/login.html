@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Super admin — ENTRA</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <div class="max-w-md mx-auto px-5 mt-20">
+    <div class="card p-8">
+      <div class="flex items-center gap-2.5">
+        <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#07040F" stroke="rgba(255,255,255,0.14)"/><path d="M17 19h30a4 4 0 0 1 4 4v4.2a5.8 5.8 0 0 0 0 11.6V43a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4v-4.2a5.8 5.8 0 0 0 0-11.6V23a4 4 0 0 1 4-4z" fill="#FF4F5E"/><path d="M33 17v30" stroke="#07040F" stroke-width="2.4" stroke-dasharray="3.2 4.4" stroke-linecap="round"/><path d="M21 27.5l3.4 3.4 5.8-6.4M21 39.5l3.4 3.4 5.8-6.4" stroke="#07040F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        <span class="text-[17px] font-bold tracking-[0.3em] text-white">ENTRA</span>
+        <span class="chip ml-auto">Super admin</span>
+      </div>
+      <h1 class="text-[26px] font-bold text-white tracking-tight mt-7">Control center</h1>
+      <p class="text-lavender text-[14px] mt-1.5 leading-relaxed">Access restricted to provisioned ENTRA administrators.</p>
+      <div id="stage"></div>
+    </div>
+    <p class="text-center mt-5">
+      <a href="/" class="text-[13px] text-lavender/70 hover:text-volt no-underline">Back to site</a>
+    </p>
+  </div>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav(null);
+
+  (function () {
+    'use strict';
+
+    const esc = ENTRA.esc;
+    const stage = document.getElementById('stage');
+    const supa = ENTRA.supa();
+
+    if (!supa) {
+      stage.innerHTML =
+        '<div class="mt-7 p-4 rounded-xl border border-signal/40 bg-signal/10 text-signal text-[13.5px]">' +
+        'Server configuration is missing. Contact the platform team.</div>';
+      return;
+    }
+
+    renderPasswordStep();
+
+    // =====================================================
+    // Step 1 — email + password
+    // =====================================================
+    function renderPasswordStep() {
+      stage.innerHTML =
+        '<form id="pw-form" class="grid gap-4 mt-7" novalidate>' +
+        '  <div>' +
+        '    <label class="label" for="li-email">Email</label>' +
+        '    <input class="input" id="li-email" type="email" maxlength="160" autocomplete="username" placeholder="admin@entra.sbs"/>' +
+        '  </div>' +
+        '  <div>' +
+        '    <label class="label" for="li-password">Password</label>' +
+        '    <input class="input" id="li-password" type="password" autocomplete="current-password" placeholder="Your password"/>' +
+        '  </div>' +
+        '  <button type="submit" class="btn btn-volt w-full mt-1" id="li-btn">Sign in</button>' +
+        '</form>';
+
+      const emailEl = document.getElementById('li-email');
+      emailEl.focus();
+
+      document.getElementById('pw-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = emailEl.value.trim();
+        const password = document.getElementById('li-password').value;
+        if (!email || !password) {
+          ENTRA.toast('Enter your email and password.', 'signal');
+          return;
+        }
+        const btn = document.getElementById('li-btn');
+        btn.disabled = true;
+        btn.textContent = 'Signing in…';
+        try {
+          const { error } = await supa.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await afterPassword();
+        } catch (err) {
+          const msg = (err && err.message) || 'Sign-in failed. Please try again.';
+          ENTRA.toast(/invalid login credentials/i.test(msg) ? 'Wrong email or password.' : msg, 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Sign in';
+        }
+      });
+    }
+
+    // =====================================================
+    // Step 2 — mandatory TOTP
+    // =====================================================
+    async function afterPassword() {
+      const { data: lvl } = await supa.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (lvl && lvl.currentLevel === 'aal2') {
+        location.href = '/admin';
+        return;
+      }
+      const { data: fac } = await supa.auth.mfa.listFactors();
+      const totp = ((fac && fac.totp) || []).find((f) => f.verified);
+      if (totp) renderChallengeStep(totp);
+      else renderEnrollIntro();
+    }
+
+    // ---------- 2a. challenge an existing verified factor ----------
+    function renderChallengeStep(factor) {
+      stage.innerHTML =
+        '<div class="mt-7">' +
+        '  <h2 class="text-[17px] font-bold text-white">Enter your authenticator code</h2>' +
+        '  <p class="text-lavender text-[13.5px] mt-1.5 leading-relaxed">Open your authenticator app and enter the current 6-digit code for ENTRA.</p>' +
+        '  <input class="input text-center text-2xl tracking-[0.4em] mt-5" id="mfa-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="······"/>' +
+        '  <button type="button" class="btn btn-volt w-full mt-4" id="mfa-btn">Unlock</button>' +
+        '  <button type="button" class="btn btn-ghost btn-sm w-full mt-2.5" id="mfa-switch">Use a different account</button>' +
+        '</div>';
+
+      const input = document.getElementById('mfa-code');
+      const btn = document.getElementById('mfa-btn');
+      input.focus();
+
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/\D/g, '').slice(0, 6);
+      });
+
+      async function unlock() {
+        const code = input.value.replace(/\D/g, '');
+        if (code.length !== 6) {
+          ENTRA.toast('Enter the 6-digit code from your app.', 'signal');
+          input.focus();
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Unlocking…';
+        try {
+          const { data: ch, error: chErr } = await supa.auth.mfa.challenge({ factorId: factor.id });
+          if (chErr) throw chErr;
+          const { error: vErr } = await supa.auth.mfa.verifyCodeWithMfa({
+            factorId: factor.id,
+            challengeId: ch.id,
+            code,
+          });
+          if (vErr) throw { isVerify: true };
+          location.href = '/admin';
+        } catch (err) {
+          if (err && err.isVerify) ENTRA.toast('Invalid code.', 'signal');
+          else ENTRA.toast((err && err.message) || 'Invalid code.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Unlock';
+          input.value = '';
+          input.focus();
+        }
+      }
+
+      btn.addEventListener('click', unlock);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); unlock(); }
+      });
+      document.getElementById('mfa-switch').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try { await supa.auth.signOut(); } catch (err) { /* proceed anyway */ }
+        renderPasswordStep();
+      });
+    }
+
+    // ---------- 2b. no verified factor — mandatory enrollment ----------
+    function renderEnrollIntro() {
+      stage.innerHTML =
+        '<div class="mt-7">' +
+        '  <h2 class="text-[17px] font-bold text-white">This console requires two-factor authentication.</h2>' +
+        '  <p class="text-lavender text-[13.5px] mt-1.5 leading-relaxed">No authenticator is linked to this account yet. Set one up to continue.</p>' +
+        '  <button type="button" class="btn btn-volt w-full mt-5" id="enroll-btn">Set up TOTP</button>' +
+        '</div>';
+
+      const btn = document.getElementById('enroll-btn');
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Generating…';
+        try {
+          const { data: en, error } = await supa.auth.mfa.enroll({ factorType: 'totp' });
+          if (error) throw error;
+          renderEnrollScan(en.factor);
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Could not start TOTP setup.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Set up TOTP';
+        }
+      });
+    }
+
+    function renderEnrollScan(factor) {
+      stage.innerHTML =
+        '<div class="mt-7">' +
+        '  <div class="qr-pass mx-auto" id="qr-box" style="width:240px"></div>' +
+        '  <p class="text-lavender text-[13px] text-center mt-3">Scan with any authenticator app</p>' +
+        '  <div class="mt-4">' +
+        '    <div class="label">Manual key</div>' +
+        '    <div class="font-mono text-[13px] break-all text-lavender/90 select-all p-3 rounded-xl border border-white/10 bg-white/[0.03]">' + esc(factor.totp.secret) + '</div>' +
+        '  </div>' +
+        '  <input class="input text-center text-2xl tracking-[0.4em] mt-5" id="mfa-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="······"/>' +
+        '  <button type="button" class="btn btn-volt w-full mt-4" id="mfa-btn">Verify &amp; unlock</button>' +
+        '</div>';
+
+      new QRCode(document.getElementById('qr-box'), {
+        text: factor.totp.qr_code,
+        width: 200,
+        height: 200,
+        colorDark: '#000000',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+
+      const input = document.getElementById('mfa-code');
+      const btn = document.getElementById('mfa-btn');
+      input.focus();
+
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/\D/g, '').slice(0, 6);
+      });
+
+      async function verify() {
+        const code = input.value.replace(/\D/g, '');
+        if (code.length !== 6) {
+          ENTRA.toast('Enter the 6-digit code your app displays.', 'signal');
+          input.focus();
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Verifying…';
+        try {
+          const { data: ch, error: chErr } = await supa.auth.mfa.challenge({ factorId: factor.id });
+          if (chErr) throw chErr;
+          const { error: vErr } = await supa.auth.mfa.verifyCodeWithMfa({
+            factorId: factor.id,
+            challengeId: ch.id,
+            code,
+          });
+          if (vErr) throw { isVerify: true };
+          location.href = '/admin';
+        } catch (err) {
+          if (err && err.isVerify) ENTRA.toast('Invalid code.', 'signal');
+          else ENTRA.toast((err && err.message) || 'Invalid code.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Verify & unlock';
+          input.value = '';
+          input.focus();
+        }
+      }
+
+      btn.addEventListener('click', verify);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); verify(); }
+      });
+    }
+  })();
+</script>
+</body>
+</html>

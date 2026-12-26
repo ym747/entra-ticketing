@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Discover events — ENTRA</title>
+  <meta name="description" content="Browse live events on ENTRA — real-time inventory, atomic checkout, and zero scalping."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <section class="hero-grid border-b border-white/5">
+    <div class="max-w-6xl mx-auto px-5 pt-16 pb-12">
+      <div class="chip mb-6">Live directory · entra.sbs</div>
+      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-white text-balance fade-up">Discover live events.</h1>
+      <p class="mt-5 text-[17px] sm:text-[19px] text-lavender fade-up">Real-time inventory. Atomic checkout. Zero scalping.</p>
+      <div class="mt-8 flex flex-wrap gap-2 fade-up" id="chips"></div>
+      <div class="mt-6 fade-up">
+        <input class="input max-w-sm" id="search" type="search" aria-label="Search events" placeholder="Search events, organizers, cities…"/>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-6xl mx-auto px-5 py-12">
+    <div id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav('discover');
+
+  (function () {
+    const gridEl = document.getElementById('grid');
+    const chipsEl = document.getElementById('chips');
+    const searchEl = document.getElementById('search');
+
+    let activeCategory = ENTRA.qs('category') || '';
+    let events = [];
+    let loading = false;
+
+    // ---------- category chips ----------
+    function chipClass(isActive) {
+      return 'chip ' + (isActive ? 'border-volt/60 text-volt bg-volt/10' : 'border-white/10 text-lavender');
+    }
+
+    function renderChips() {
+      const cats = [''].concat(ENTRA.INDUSTRIES);
+      chipsEl.innerHTML = cats.map((c) =>
+        '<button type="button" class="' + chipClass(c === activeCategory) + '" data-cat="' + ENTRA.esc(c) + '">' +
+        (c === '' ? 'All' : ENTRA.esc(c)) + '</button>'
+      ).join('');
+      Array.prototype.forEach.call(chipsEl.children, (btn) => {
+        btn.addEventListener('click', () => setCategory(btn.getAttribute('data-cat')));
+      });
+    }
+
+    function setCategory(c) {
+      activeCategory = c;
+      history.replaceState(null, '', location.pathname + (c ? '?category=' + encodeURIComponent(c) : ''));
+      renderChips();
+      load();
+    }
+
+    // ---------- loading / error states ----------
+    function renderSkeleton() {
+      gridEl.innerHTML = new Array(6).fill('<div class="animate-pulse bg-ink2 h-72 rounded-2xl"></div>').join('');
+    }
+
+    function renderError(msg) {
+      gridEl.innerHTML =
+        '<div class="card p-10 text-center sm:col-span-2 lg:col-span-3">' +
+        '  <h2 class="text-[22px] font-bold text-white">Could not load events.</h2>' +
+        '  <p class="text-lavender text-[14px] mt-3">' + ENTRA.esc(msg || 'Something went wrong. Please try again.') + '</p>' +
+        '  <div class="mt-7 flex flex-wrap gap-3 justify-center">' +
+        '    <button type="button" id="retry-load" class="btn btn-ghost">Try again</button>' +
+        '    <a href="/contact?type=support" class="btn btn-ghost">Contact support</a>' +
+        '  </div>' +
+        '</div>';
+      const btn = document.getElementById('retry-load');
+      if (btn) btn.addEventListener('click', load);
+    }
+
+    // ---------- event cards ----------
+    function cardHtml(e) {
+      const banner = e.banner_url
+        ? '<img src="' + ENTRA.esc(e.banner_url) + '" alt="' + ENTRA.esc(e.title) + '" class="w-full h-44 object-cover"/>'
+        : '<div class="w-full h-44 hero-grid dotted flex items-end p-4">' +
+          '  <span class="text-[10px] tracking-[0.24em] uppercase text-lavender/70">' + ENTRA.esc(e.category || 'Live event') + '</span>' +
+          '</div>';
+      const priceHtml = e.sold_out
+        ? '<span class="badge badge-signal">Sold out</span>'
+        : '<span class="font-bold text-volt">' + (e.min_price_cents == null ? 'Available' : 'From ' + ENTRA.fmtRM(e.min_price_cents)) + '</span>';
+      const loc = [e.venue, e.city].filter(Boolean).map((v) => ENTRA.esc(v)).join(' · ');
+      return '<a href="/event?slug=' + encodeURIComponent(e.slug || '') + '" class="card card-hover overflow-hidden group no-underline fade-up">' +
+        banner +
+        '<div class="p-5">' +
+        '  <div class="text-[12px] text-lavender/70">' + ENTRA.fmtDate(e.event_date) + '</div>' +
+        '  <div class="font-bold text-[17px] text-white mt-1.5 leading-snug">' + ENTRA.esc(e.title) + '</div>' +
+        '  <div class="text-[13px] text-lavender mt-1">' + ENTRA.esc(e.organizer || '') + '</div>' +
+        '  <div class="text-[13px] text-lavender/70 mt-0.5">' + loc + '</div>' +
+        '  <div class="flex justify-between items-center mt-4 pt-4 border-t border-white/5">' +
+        '    ' + priceHtml +
+        '    <span class="text-[13px] font-semibold text-lavender group-hover:text-volt transition-colors">Get tickets &rarr;</span>' +
+        '  </div>' +
+        '</div>' +
+        '</a>';
+    }
+
+    function renderGrid() {
+      if (!events.length) {
+        gridEl.innerHTML =
+          '<div class="card p-10 text-center sm:col-span-2 lg:col-span-3">' +
+          '  <h2 class="text-[22px] font-bold text-white">Nothing on sale yet.</h2>' +
+          '  <p class="text-lavender text-[14px] mt-3 max-w-md mx-auto leading-relaxed">ENTRA opens its closed pilot in January 2027 — the first wave of events lands here.</p>' +
+          '  <div class="mt-7 flex flex-wrap gap-3 justify-center">' +
+          '    <a href="/#waitlist" class="btn btn-ghost">Join the waitlist</a>' +
+          '    <a href="/merchant/login" class="btn btn-volt">Start selling</a>' +
+          '  </div>' +
+          '</div>';
+        return;
+      }
+
+      const q = searchEl.value.trim().toLowerCase();
+      const list = events.filter((e) => {
+        if (!q) return true;
+        return [e.title, e.organizer, e.venue, e.city].some((v) =>
+          (v || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      if (!list.length) {
+        gridEl.innerHTML =
+          '<div class="card p-10 text-center sm:col-span-2 lg:col-span-3">' +
+          '  <h2 class="text-[22px] font-bold text-white">No events match your search.</h2>' +
+          '  <p class="text-lavender text-[14px] mt-3">Try a different keyword or clear the search box.</p>' +
+          '  <div class="mt-7 flex flex-wrap gap-3 justify-center">' +
+          '    <button type="button" id="clear-search" class="btn btn-ghost">Clear search</button>' +
+          '  </div>' +
+          '</div>';
+        const btn = document.getElementById('clear-search');
+        if (btn) btn.addEventListener('click', () => { searchEl.value = ''; renderGrid(); });
+        return;
+      }
+
+      gridEl.innerHTML = list.map(cardHtml).join('');
+    }
+
+    // ---------- fetch ----------
+    async function load() {
+      loading = true;
+      renderSkeleton();
+      try {
+        const data = await ENTRA.api('public?action=events' + (activeCategory ? '&category=' + encodeURIComponent(activeCategory) : ''));
+        events = data.events || [];
+        loading = false;
+        renderGrid();
+      } catch (e) {
+        events = [];
+        loading = false;
+        ENTRA.toast(e.message || 'Could not load events.', 'signal');
+        renderError(e.message);
+      }
+    }
+
+    searchEl.addEventListener('input', () => { if (!loading) renderGrid(); });
+
+    renderChips();
+    load();
+  })();
+</script>
+</body>
+</html>

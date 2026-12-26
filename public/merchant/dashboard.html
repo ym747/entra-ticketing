@@ -1,248 +1,414 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Organizer dashboard · ENTRA</title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="https://js.stripe.com/v3/"></script>
-<script src="/assets/config.js"></script>
-<link rel="stylesheet" href="/assets/theme.css">
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — ENTRA Merchants</title>
+  <meta name="description" content="Your ENTRA merchant dashboard: onboarding status, two-factor security, sales snapshot, and event management."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
 </head>
-<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
-<div id="chrome-nav"></div>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
 
-<main class="max-w-6xl mx-auto px-4 pb-24">
-  <div class="flex flex-wrap items-center justify-between gap-3 mt-10 mb-8">
-    <div>
-      <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Organizer dashboard</h1>
-      <p id="orgline" class="text-lav mt-1">…</p>
-    </div>
-    <div class="flex gap-2">
-      <a href="/merchant/create-event.html" class="btn btn-volt">+ New event</a>
-      <a href="/merchant/scanner.html" class="btn btn-ghost">Open scanner</a>
-    </div>
+<main class="flex-1 max-w-7xl mx-auto px-5 py-10 w-full">
+  <div id="guard" class="py-24 text-center text-lavender/70">
+    <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
+    <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Loading dashboard…</p>
   </div>
 
-  <!-- Stripe onboarding / status -->
-  <section id="stripe-section" class="panel p-5 md:p-6 mb-8"></section>
+  <div id="dash" class="hidden">
+    <!-- Header -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-[28px] sm:text-[34px] font-bold text-white tracking-tight" id="org-name"></h1>
+          <span id="approval-badge"></span>
+        </div>
+        <p class="text-[13.5px] text-lavender/70 mt-2" id="org-email"></p>
+      </div>
+      <a href="/merchant/events/new" class="btn btn-volt">New event</a>
+    </div>
 
-  <!-- Stats -->
-  <section id="stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"></section>
+    <!-- Status cards -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-8" id="status-cards"></div>
 
-  <!-- Events -->
-  <section>
-    <h2 class="text-xl font-bold mb-4">Your events</h2>
-    <div id="events" class="space-y-4"></div>
-  </section>
+    <!-- Onboarding checklist (conditional) -->
+    <div id="ob-checklist" class="hidden mt-6"></div>
+
+    <!-- Security / 2FA -->
+    <section class="card p-6 mt-6">
+      <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Security &amp; Two-Factor Authentication (2FA)</h2>
+      <div id="sec-body" class="mt-4"></div>
+    </section>
+
+    <!-- Sales snapshot -->
+    <div class="grid sm:grid-cols-3 gap-4 mt-6" id="snapshot"></div>
+
+    <!-- Events -->
+    <section class="card mt-6 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
+        <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Your events</h2>
+        <span class="text-[12.5px] text-lavender/60" id="ev-count"></span>
+      </div>
+      <div class="overflow-x-auto" id="events-wrap"></div>
+    </section>
+  </div>
 </main>
 
-<script src="/assets/entra.js"></script>
+<div id="footer"></div>
+
 <script>
-/* ---------- Stripe Connect Hosted Onboarding (Standard Accounts) ---------- */
-async function startConnectOnboarding(btn) {
-  const statusEl = document.getElementById('connect-status');
-  statusEl.innerHTML = '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'Connecting to Stripe…';
-  }
-  try {
-    const r = await window.api('/api/connect-onboard', { method: 'POST' });
-    if (r.charges_enabled) {
-      toast('Stripe onboarding complete!', 'ok');
-      await load();
-      return;
+  ENTRA.mountNav(null);
+
+  (function () {
+    const $ = (s) => document.querySelector(s);
+    const esc = ENTRA.esc;
+
+    let me = null;
+    let org = null;
+    let events = [];
+    let orders = [];
+    let gmv30 = 0, fees30 = 0, count30 = 0;
+    const revByEvent = {};
+
+    // ---------------- badges ----------------
+    function approvalBadgeHtml() {
+      if (org.is_suspended || org.approval_status === 'suspended') return '<span class="badge badge-signal">Suspended</span>';
+      if (org.approval_status === 'approved') return '<span class="badge badge-volt">Approved</span>';
+      return '<span class="badge badge-lav">Pending approval</span>';
     }
-    if (!r.onboarding_url) throw new Error(r.error || 'No onboarding_url returned');
-    window.location.href = r.onboarding_url;
-  } catch (e) {
-    statusEl.innerHTML = `<p class="text-sm text-[#fca5a5]">Connect failed: ${esc(e.message)}</p>`;
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Complete Stripe onboarding →';
+    function identityBadgeHtml() {
+      const st = org.identity_status;
+      if (st === 'verified') return '<span class="badge badge-volt">Verified</span>';
+      if (st === 'processing') return '<span class="badge badge-lav">Processing</span>';
+      if (st === 'requires_input') return '<span class="badge badge-signal">Needs attention</span>';
+      return '<span class="badge badge-muted">Not started</span>';
     }
-  }
-}
+    function eventBadge(status) {
+      if (status === 'live') return '<span class="badge badge-volt">Live</span>';
+      if (status === 'pending_review') return '<span class="badge badge-lav">In review</span>';
+      if (status === 'paused') return '<span class="badge badge-signal">Paused</span>';
+      if (status === 'hidden') return '<span class="badge badge-muted">Hidden</span>';
+      return '<span class="badge badge-muted">Draft</span>';
+    }
 
-function renderStripeSection(org) {
-  const box = document.getElementById('stripe-section');
-  const live = org.charges_enabled;
-  box.innerHTML = `
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-lg font-bold">Payments — Stripe Connect</h2>
-        <p class="text-lav text-sm">${live ? 'Your account can receive payments. Payouts to your bank run on your Stripe schedule.' : 'Complete onboarding once on Stripe to receive payments. No sensitive data ever touches ENTRA servers.'}</p>
-      </div>
-      <div class="flex gap-2">
-        ${live ? '<span class="chip chip-ok">Charges live</span>' : '<span class="chip chip-warn">Onboarding required</span>'}
-        ${org.payouts_enabled ? '<span class="chip chip-ok">Payouts enabled</span>' : ''}
-        ${org.is_frozen ? '<span class="chip chip-err">FROZEN by platform</span>' : ''}
-      </div>
-    </div>
-    <div id="connect-status" class="mb-3"></div>
-    ${live ? '' : `
-      <button id="btn-onboard" class="btn btn-volt">
-        Complete Stripe onboarding →
-      </button>
-    `}
-  `;
-  if (!live) {
-    const btn = document.getElementById('btn-onboard');
-    btn.onclick = () => startConnectOnboarding(btn);
-  }
-}
+    // ---------------- renders ----------------
+    function renderHeader() {
+      $('#org-name').textContent = org.name || 'Your organization';
+      $('#approval-badge').innerHTML = approvalBadgeHtml();
+      $('#org-email').textContent = (me.user && me.user.email ? me.user.email : '') +
+        (org.created_at ? ' \u00b7 member since ' + ENTRA.fmtDate(org.created_at) : '');
+    }
 
-/* ---------- Stats from the ledger ---------- */
-function renderStats(ledger) {
-  const sum = (t) => ledger.filter((l) => l.type === t).reduce((s, l) => s + l.amount_sen, 0);
-  const gross = sum('sale');
-  const fees = -sum('platform_fee');
-  const payouts = -sum('payout');
-  const refunds = -sum('refund');
-  const pending = gross - fees - payouts - refunds;
-  const cards = [
-    ['Gross sales', fmtSen(gross), 'text-white'],
-    ['Platform fees', fmtSen(fees), 'text-[#fca5a5]'],
-    ['Pending reserve', fmtSen(pending), 'text-[color:var(--volt)]'],
-    ['Paid out', fmtSen(payouts), 'text-lav'],
-  ];
-  document.getElementById('stats').innerHTML = cards.map(([label, val, cls]) => `
-    <div class="panel p-5">
-      <p class="label !mb-1">${label}</p>
-      <p class="text-2xl font-bold mono ${cls}">${val}</p>
-    </div>`).join('');
-}
+    function renderStatus() {
+      const feePct = ((org.fee_bps || 500) / 100).toFixed(1);
+      const cards = [
+        {
+          label: 'Identity',
+          body: identityBadgeHtml(),
+          sub: org.identity_status === 'verified' ? '' : '<a href="/merchant/onboarding" class="text-[12.5px] text-volt no-underline hover:underline mt-2 inline-block">Verify identity</a>',
+        },
+        {
+          label: 'Payments',
+          body: org.stripe_charges_enabled
+            ? '<span class="badge badge-volt">Connected</span>'
+            : '<span class="badge badge-muted">Not connected</span>',
+          sub: org.stripe_charges_enabled ? '' : '<a href="/merchant/onboarding" class="text-[12.5px] text-volt no-underline hover:underline mt-2 inline-block">Finish setup</a>',
+        },
+        {
+          label: 'Approval',
+          body: approvalBadgeHtml(),
+          sub: org.approval_status === 'approved' ? '' : '<span class="text-[12px] text-lavender/60 mt-2 block">Live publishing unlocks after approval.</span>',
+        },
+        {
+          label: 'Platform fee',
+          body: '<div class="text-[24px] font-bold text-volt leading-none">' + feePct + '%</div>',
+          sub: '<span class="text-[12px] text-lavender/60 mt-2 block">charged to buyers at checkout.</span>',
+        },
+      ];
+      $('#status-cards').innerHTML = cards.map((c) =>
+        '<div class="card p-5">' +
+        '  <div class="text-[11px] tracking-[0.14em] uppercase text-lavender/60 font-semibold mb-3">' + esc(c.label) + '</div>' +
+        '  <div>' + c.body + '</div>' + c.sub +
+        '</div>').join('');
+    }
 
-/* ---------- Events + inventory ---------- */
-async function renderEvents(events) {
-  const wrap = document.getElementById('events');
-  if (!events.length) {
-    wrap.innerHTML = `<div class="panel p-10 text-center text-lav">No events yet. <a class="text-[color:var(--volt)] font-bold" href="/merchant/create-event.html">Create your first one →</a></div>`;
-    return;
-  }
-  wrap.innerHTML = events.map((e) => {
-    const tiers = e.ticket_tiers || [];
-    const total = tiers.reduce((s, t) => s + t.total_qty, 0);
-    const avail = tiers.reduce((s, t) => s + t.available_qty, 0);
-    const reserved = tiers.reduce((s, t) => s + t.reserved_qty, 0);
-    const sold = Math.max(0, total - avail - reserved);
-    const pct = total ? Math.round((sold / total) * 100) : 0;
-    const pub = e.status === 'published';
-    return `
-    <div class="panel p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-lg font-bold truncate">${esc(e.title)}</h3>
-            ${pub ? '<span class="chip chip-ok">Published</span>' : '<span class="chip chip-warn">Draft</span>'}
-            ${e.fee_mode === 'pass_to_buyer' ? '<span class="chip">Fee → buyer</span>' : '<span class="chip">Fee absorbed</span>'}
-          </div>
-          <p class="text-lav text-sm mt-1">${esc(fmtDate(e.event_date))} · ${esc(e.venue || 'TBA')}</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <a href="/merchant/create-event.html?id=${encodeURIComponent(e.id)}" class="btn btn-ghost !py-2 text-sm">Edit</a>
-          <a href="/event.html?slug=${encodeURIComponent(e.slug)}" target="_blank" class="btn btn-ghost !py-2 text-sm">View page</a>
-          <button class="btn ${pub ? 'btn-ghost' : 'btn-volt'} !py-2 text-sm" data-toggle="${e.id}" data-next="${pub ? 'draft' : 'published'}">
-            ${pub ? 'Unpublish' : 'Publish'}
-          </button>
-        </div>
-      </div>
-      <div class="mt-4">
-        <div class="flex justify-between text-xs text-lav mb-1">
-          <span>${tiers.length} tier(s) — ${tiers.map((t) => esc(t.name)).join(' · ')}</span>
-          <span class="mono">${sold}/${total} sold (${pct}%) · ${reserved} in carts</span>
-        </div>
-        <div class="h-2 rounded-full bg-[color:var(--midnight)] overflow-hidden">
-          <div class="h-full rounded-full" style="width:${pct}%; background:linear-gradient(90deg,#ff4f5e,#e8ff5a)"></div>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
+    function renderChecklist() {
+      const host = $('#ob-checklist');
+      const missing = [];
+      if (!org.tos_accepted_at) missing.push('Accept the Merchant Sales Agreement');
+      if (org.identity_status !== 'verified') missing.push('Verify your identity');
+      if (!org.stripe_charges_enabled) missing.push('Connect your payout account');
+      if (!missing.length) { host.classList.add('hidden'); return; }
+      host.classList.remove('hidden');
+      host.innerHTML =
+        '<div class="card p-6 border-volt/30">' +
+        '  <div class="flex flex-wrap items-center justify-between gap-5">' +
+        '    <div>' +
+        '      <h3 class="text-[16px] font-bold text-white">Finish onboarding</h3>' +
+        '      <div class="grid gap-2 mt-3">' + missing.map((m) =>
+        '        <a href="/merchant/onboarding" class="flex items-center gap-2.5 text-[13.5px] text-lavender/85 hover:text-volt no-underline">' +
+        '          <span class="w-1.5 h-1.5 rounded-full bg-signal shrink-0"></span>' + esc(m) + '</a>').join('') + '</div>' +
+        '    </div>' +
+        '    <a href="/merchant/onboarding" class="btn btn-volt">Resume onboarding</a>' +
+        '  </div>' +
+        '</div>';
+    }
 
-  wrap.querySelectorAll('[data-toggle]').forEach((b) => b.onclick = async () => {
-    const { error } = await ENTRA.sb.from('events').update({ status: b.dataset.next }).eq('id', b.dataset.toggle);
-    if (error) return toast(error.message, 'err');
-    toast('Event ' + (b.dataset.next === 'published' ? 'published 🎉' : 'moved back to draft'), 'ok');
-    await load();
-  });
-}
+    function renderSnapshot() {
+      const cards = [
+        { label: 'GMV \u2014 last 30 days', value: ENTRA.fmtRM(gmv30) },
+        { label: 'Platform fees \u2014 last 30 days', value: ENTRA.fmtRM(fees30) },
+        { label: 'Paid orders \u2014 last 30 days', value: String(count30) },
+      ];
+      $('#snapshot').innerHTML = cards.map((c) =>
+        '<div class="card p-5">' +
+        '  <div class="text-[11px] tracking-[0.14em] uppercase text-lavender/60 font-semibold mb-3">' + esc(c.label) + '</div>' +
+        '  <div class="text-[26px] font-bold text-volt leading-none">' + esc(c.value) + '</div>' +
+        '</div>').join('');
+    }
 
-/* ---------- Organization bootstrap ---------- */
-async function ensureOrg() {
-  const { data: org } = await ENTRA.sb.from('organizations').select('*').order('created_at').limit(1).maybeSingle();
-  if (org) return org;
-
-  document.getElementById('stripe-section').innerHTML = `
-    <div class="panel p-6">
-      <h2 class="text-lg font-bold mb-2">Create your organization</h2>
-      <p class="text-lav text-sm mb-4">This is the legal entity that receives ticket money. You can rename it later.</p>
-      <div class="flex flex-wrap gap-3">
-        <input id="org-name" class="input flex-1 min-w-[16rem]" placeholder="e.g. Golden Thumb Concerts Sdn Bhd">
-        <button id="org-create" class="btn btn-volt">Create</button>
-      </div>
-    </div>`;
-  return new Promise((resolve) => {
-    document.getElementById('org-create').onclick = async () => {
-      const name = document.getElementById('org-name').value.trim();
-      if (!name) return toast('Give your organization a name', 'err');
-      const { data: { session } } = await ENTRA.sb.auth.getSession();
-      const { data: org, error } = await ENTRA.sb.from('organizations')
-        .insert({ owner_id: session.user.id, name }).select().single();
-      if (error) return toast(error.message, 'err');
-      toast('Organization created', 'ok');
-      resolve(org);
-    };
-  });
-}
-
-/* ---------- load ---------- */
-async function load() {
-  const org = await ensureOrg();
-
-  /* Auto-sync Stripe status when returning from onboarding or if not yet live */
-  const params = new URLSearchParams(location.search);
-  const cameBackFromStripe = params.get('stripe_onboarded') === '1';
-  if (org.stripe_account_id && !org.charges_enabled) {
-    try {
-      const sync = await window.api('/api/connect-onboard', { method: 'POST' });
-      if (sync.charges_enabled) {
-        org.charges_enabled = true;
-        org.payouts_enabled = sync.payouts_enabled;
-        if (cameBackFromStripe) toast('Stripe onboarding complete!', 'ok');
+    function eventsTableHtml() {
+      if (!events.length) {
+        return (
+          '<div class="px-6 py-14 text-center">' +
+          '  <h3 class="text-[18px] font-bold text-white">No events yet \u2014 your first sales page is minutes away.</h3>' +
+          '  <p class="text-[14px] text-lavender/75 mt-2">Tiers, combos, seatmaps and an exact buyer preview, all in one builder.</p>' +
+          '  <a href="/merchant/events/new" class="btn btn-volt mt-6">Build your first event</a>' +
+          '</div>'
+        );
       }
-    } catch {}
-    if (cameBackFromStripe) history.replaceState({}, '', '/merchant/dashboard.html');
-  }
+      const rows = events.map((ev) => {
+        const tiers = ev.tiers || [];
+        const sold = tiers.reduce((s, t) => s + (t.sold_count || 0), 0);
+        const cap = tiers.reduce((s, t) => s + (t.capacity || 0), 0);
+        const rev = revByEvent[ev.id] || 0;
+        const toggle = ev.status === 'live'
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-pause="' + esc(ev.id) + '">Pause</button>'
+          : '<button type="button" class="btn btn-volt btn-sm" data-publish="' + esc(ev.id) + '">Publish</button>';
+        return (
+          '<tr>' +
+          '  <td><div class="font-semibold text-white/95">' + esc(ev.title) + '</div><div class="text-[12px] text-lavender/55 mt-0.5">/' + esc(ev.slug) + '</div></td>' +
+          '  <td>' + eventBadge(ev.status) + '</td>' +
+          '  <td class="whitespace-nowrap text-lavender/90">' + esc(ENTRA.fmtDate(ev.event_date)) + '</td>' +
+          '  <td class="whitespace-nowrap">' + sold + ' / ' + cap + '</td>' +
+          '  <td class="whitespace-nowrap font-semibold text-volt">' + ENTRA.fmtRM(rev) + '</td>' +
+          '  <td><div class="flex flex-wrap gap-2 justify-end">' +
+          '    <a class="btn btn-ghost btn-sm" href="/merchant/events/new?id=' + encodeURIComponent(ev.id) + '">Edit</a>' +
+          '    <a class="btn btn-ghost btn-sm" href="/merchant/preview?id=' + encodeURIComponent(ev.id) + '">Preview</a>' +
+          '    ' + toggle +
+          '  </div></td>' +
+          '</tr>'
+        );
+      }).join('');
+      return (
+        '<table class="tbl">' +
+        '  <thead><tr><th>Event</th><th>Status</th><th>Date</th><th>Sold / Capacity</th><th>Revenue</th><th class="text-right">Actions</th></tr></thead>' +
+        '  <tbody>' + rows + '</tbody>' +
+        '</table>' +
+        '<p class="px-6 py-3 text-[12px] text-lavender/50 border-t border-white/5">Revenue sums paid orders, all time.</p>'
+      );
+    }
 
-  document.getElementById('orgline').textContent = org.name +
-    (org.stripe_account_id ? ' · ' + org.stripe_account_id : '');
-  renderStripeSection(org);
+    function renderEvents() {
+      $('#ev-count').textContent = events.length ? events.length + (events.length === 1 ? ' event' : ' events') : '';
+      $('#events-wrap').innerHTML = eventsTableHtml();
+    }
 
-  const [ledgerRes, eventsRes] = await Promise.all([
-    ENTRA.sb.from('ledger_entries').select('type, amount_sen').eq('org_id', org.id),
-    ENTRA.sb.from('events').select('id, title, slug, status, event_date, venue, fee_mode, ticket_tiers(total_qty, available_qty, reserved_qty, name)')
-      .order('created_at', { ascending: false }),
-  ]);
-  renderStats(ledgerRes.data || []);
-  await renderEvents(eventsRes.data || []);
-}
+    function renderAll() {
+      renderHeader();
+      renderStatus();
+      renderChecklist();
+      renderSnapshot();
+      renderEvents();
+    }
 
-async function main() {
-  await mountNav('/merchant/dashboard.html');
-  if (!ENTRA.ready || !ENTRA.sb) return;
-  const auth = await requireRole(['merchant']);
-  if (!auth) return;
-  await load();
-}
-main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+    // ---------------- publish / pause ----------------
+    async function reloadMe() {
+      me = await ENTRA.api('merchant?action=me', { auth: true });
+      org = me.org;
+      events = me.events || [];
+    }
+
+    async function setEventStatus(id, status, btn) {
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = status === 'live' ? 'Publishing\u2026' : 'Pausing\u2026';
+      try {
+        const r = await ENTRA.api('merchant?action=update-event', {
+          method: 'POST', auth: true, body: { id, status },
+        });
+        ENTRA.toast(r.notice || (status === 'live' ? 'Event is live.' : 'Event paused.'), status === 'live' ? 'volt' : 'info');
+        await reloadMe();
+        renderAll();
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not update the event.', 'signal');
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    }
+
+    $('#events-wrap').addEventListener('click', (e) => {
+      const pub = e.target.closest('[data-publish]');
+      const pau = e.target.closest('[data-pause]');
+      if (pub) setEventStatus(pub.dataset.publish, 'live', pub);
+      else if (pau) setEventStatus(pau.dataset.pause, 'paused', pau);
+    });
+
+    // ---------------- security / 2FA ----------------
+    async function renderSecurity() {
+      const host = $('#sec-body');
+      host.innerHTML = '<p class="text-[13.5px] text-lavender/70">Checking your security status\u2026</p>';
+      let totp = null;
+      try {
+        const { data: fac } = await ENTRA.supa().auth.mfa.listFactors();
+        totp = ((fac && fac.totp) || []).find((f) => f.verified) || null;
+      } catch (e) {
+        host.innerHTML = '<p class="text-[13.5px] text-signal">Could not load your 2FA status. Refresh the page to try again.</p>';
+        return;
+      }
+      if (totp) {
+        host.innerHTML =
+          '<div class="flex flex-wrap items-center gap-3">' +
+          '  <span class="badge badge-volt">TOTP active</span>' +
+          '  <p class="text-[14px] text-lavender/85 m-0">Your account requires your authenticator code at sign-in.</p>' +
+          '</div>';
+        return;
+      }
+      host.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-4">' +
+        '  <p class="text-[14px] text-lavender/85 m-0 max-w-xl">Add a second factor with an authenticator app \u2014 it protects payouts, buyer data and gate operations. Takes about a minute.</p>' +
+        '  <button class="btn btn-ghost" id="mfa-start" type="button">Enable 2FA</button>' +
+        '</div>' +
+        '<div id="mfa-enroll" class="hidden mt-6"></div>';
+      $('#mfa-start').addEventListener('click', startEnroll);
+    }
+
+    async function startEnroll() {
+      const btn = $('#mfa-start');
+      btn.disabled = true; btn.textContent = 'Starting\u2026';
+      try {
+        const { data: en, error } = await ENTRA.supa().auth.mfa.enroll({ factorType: 'totp' });
+        if (error) throw error;
+        renderEnroll(en.factor);
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not start 2FA enrollment.', 'signal');
+        btn.disabled = false;
+        btn.textContent = 'Enable 2FA';
+      }
+    }
+
+    function renderEnroll(factor) {
+      $('#mfa-start').classList.add('hidden');
+      const host = $('#mfa-enroll');
+      host.classList.remove('hidden');
+      host.innerHTML =
+        '<div class="grid md:grid-cols-2 gap-6 items-start">' +
+        '  <div class="qr-pass w-fit mx-auto md:mx-0" id="mfa-qr"></div>' +
+        '  <div>' +
+        '    <p class="text-[14px] text-white/90 m-0">Scan with Google Authenticator, 1Password or Authy.</p>' +
+        '    <div class="mt-4">' +
+        '      <div class="label">Or enter this key manually</div>' +
+        '      <div class="font-mono text-[13px] text-volt bg-white/5 border border-white/10 rounded-lg px-3 py-2 select-all break-all">' + esc(factor.totp.secret) + '</div>' +
+        '    </div>' +
+        '    <form id="mfa-verify-form" class="mt-5 grid gap-3" novalidate>' +
+        '      <div>' +
+        '        <label class="label" for="mfa-code">6-digit code from the app</label>' +
+        '        <input class="input text-center text-[20px] tracking-[0.35em] font-bold" id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"/>' +
+        '      </div>' +
+        '      <button type="submit" class="btn btn-volt" id="mfa-verify">Verify &amp; enable</button>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+
+      if (window.QRCode) {
+        new QRCode(document.getElementById('mfa-qr'), {
+          text: factor.totp.qr_code,
+          width: 200,
+          height: 200,
+          colorDark: '#000000',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M,
+        });
+      } else {
+        document.getElementById('mfa-qr').innerHTML =
+          '<div class="text-center font-semibold text-[13px] w-[200px] p-4">QR could not load \u2014 enter the key manually instead.</div>';
+      }
+
+      $('#mfa-verify-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = $('#mfa-code').value.replace(/\D/g, '');
+        if (code.length !== 6) { ENTRA.toast('Enter the 6-digit code from your app.', 'signal'); $('#mfa-code').focus(); return; }
+        const btn = $('#mfa-verify');
+        btn.disabled = true; btn.textContent = 'Verifying\u2026';
+        try {
+          const { data: ch, error: chErr } = await ENTRA.supa().auth.mfa.challenge({ factorId: factor.id });
+          if (chErr) throw chErr;
+          const { error: vErr } = await ENTRA.supa().auth.mfa.verifyCodeWithMfa({
+            factorId: factor.id, challengeId: ch.id, code,
+          });
+          if (vErr) throw vErr;
+          ENTRA.toast('Two-factor authentication enabled.', 'volt');
+          renderSecurity();
+        } catch (err) {
+          ENTRA.toast(err.message || 'That code did not match. Try again.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Verify & enable';
+        }
+      });
+    }
+
+    // ---------------- init ----------------
+    (async function init() {
+      const user = await ENTRA.getSessionUser();
+      if (!user) { location.href = '/merchant/login?next=/merchant/dashboard'; return; }
+      try {
+        me = await ENTRA.api('merchant?action=me', { auth: true });
+      } catch (e) {
+        location.href = '/merchant/login?next=/merchant/dashboard';
+        return;
+      }
+      org = me.org;
+      events = me.events || [];
+
+      try {
+        const { data: ords } = await ENTRA.supa().from('orders')
+          .select('event_id,status,total_cents,fee_cents,created_at').eq('status', 'paid');
+        orders = ords || [];
+      } catch (e) { orders = []; }
+
+      const cutoff = Date.now() - 30 * 864e5;
+      for (const o of orders) {
+        const cents = o.total_cents || 0;
+        revByEvent[o.event_id] = (revByEvent[o.event_id] || 0) + cents;
+        if (new Date(o.created_at).getTime() >= cutoff) {
+          gmv30 += cents;
+          fees30 += o.fee_cents || 0;
+          count30++;
+        }
+      }
+
+      $('#guard').classList.add('hidden');
+      $('#dash').classList.remove('hidden');
+      renderAll();
+      renderSecurity();
+    })();
+  })();
 </script>
 </body>
 </html>
-

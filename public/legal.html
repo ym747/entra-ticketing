@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Legal &amp; agreements — ENTRA</title>
+  <meta name="description" content="ENTRA terms of service, merchant sales agreement, supported events and risk tiers, destination charges and chargeback policy, and governing law. Effective 26 December 2026."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+  <style>
+    /* Print refinement: theme.css strips card chrome on paper, so restore
+       visible row rules and badge outlines inside the printed document. */
+    @media print {
+      .print-doc .tbl th, .print-doc .tbl td { border-bottom: 1px solid #d4d4d4 !important; }
+      .print-doc .badge { border-color: #9a9a9a !important; }
+    }
+  </style>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <div class="print-doc max-w-3xl mx-auto px-5 pt-16 pb-24 sm:pt-20">
+
+    <!-- Document header -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-3xl sm:text-[40px] font-bold tracking-tight text-white">Legal &amp; agreements</h1>
+        <p class="mt-3 text-[14px] text-lavender">Effective 26 December 2026 · Version 2026-12-v1</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm no-print" onclick="window.print()">Download / Print PDF</button>
+    </div>
+
+    <!-- Anchor nav -->
+    <nav class="flex flex-wrap gap-2 mt-8 no-print" aria-label="Document sections">
+      <a class="chip no-underline hover:border-volt/50 hover:text-white transition-colors" href="#terms">Terms of Service</a>
+      <a class="chip no-underline hover:border-volt/50 hover:text-white transition-colors" href="#sales-agreement">Merchant Sales Agreement</a>
+      <a class="chip no-underline hover:border-volt/50 hover:text-white transition-colors" href="#risk">Event Risk Tiers</a>
+      <a class="chip no-underline hover:border-volt/50 hover:text-white transition-colors" href="#charges">Charges &amp; Chargebacks</a>
+      <a class="chip no-underline hover:border-volt/50 hover:text-white transition-colors" href="#governing-law">Governing Law</a>
+    </nav>
+
+    <!-- 1. Terms of Service -->
+    <h2 class="text-[22px] font-bold text-white mt-12 mb-4 scroll-mt-24" id="terms">1. Terms of Service</h2>
+    <div class="text-[14.5px] text-lavender/90 leading-relaxed space-y-4">
+      <p>
+        ENTRA Sdn Bhd (&ldquo;ENTRA&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) operates entra.sbs, a ticketing
+        infrastructure platform for live events. These Terms of Service govern your access to and use of the
+        platform, including the public website, buyer checkout, merchant dashboard, and gate scanner
+        application. By browsing published events, creating an account, purchasing a ticket, or publishing an
+        event, you agree to these terms. If you do not agree, you must stop using the platform.
+      </p>
+      <p>
+        Buyer accounts are optional: guests can check out with an email address alone, and QR passes are
+        delivered to that address immediately after payment clears. Merchant accounts require identity
+        verification before payouts are enabled. You are responsible for the accuracy of the information you
+        provide and for keeping your sign-in credentials confidential. You may not use ENTRA to infringe
+        another party&rsquo;s intellectual property, misrepresent an event, distribute malicious code, or
+        violate any applicable law or regulation.
+      </p>
+      <p>
+        Tickets are personal to the purchaser. Each QR pass admits one person and is valid for a single scan;
+        duplicate scan attempts are rejected at the gate. Tickets are non-transferable unless the organizer has
+        explicitly enabled transfers for that event. Refunds are granted at the organizer&rsquo;s sole
+        discretion and, when approved, are processed through the platform to the original payment method.
+      </p>
+      <p>
+        The service is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis. To the maximum
+        extent permitted by law, ENTRA&rsquo;s aggregate liability arising from or relating to the service is
+        capped at the total fees you paid to ENTRA in the three (3) months preceding the event giving rise to
+        the claim. ENTRA may update these terms from time to time; updates are announced on this page with a
+        new version number and effective date. Continued use of the platform after the effective date of an
+        update constitutes acceptance of the updated terms.
+      </p>
+    </div>
+
+    <!-- 2. Merchant Sales Agreement -->
+    <h2 class="text-[22px] font-bold text-white mt-12 mb-4 scroll-mt-24" id="sales-agreement">2. ENTRA Merchant Sales Agreement</h2>
+    <div class="text-[14.5px] text-lavender/90 leading-relaxed space-y-4">
+      <p>
+        This Merchant Sales Agreement forms part of your terms of service and applies to organizers, promoters,
+        and venues that publish events on ENTRA (&ldquo;merchants&rdquo;). As a merchant, you are responsible
+        for the accuracy and completeness of your event information, including dates, venues, line-ups,
+        pricing, and tier descriptions. You represent and warrant that your events are lawful, that you hold
+        all licenses and permits required to stage them, and that you will comply with venue capacity limits
+        and applicable safety regulations. Capacity declarations must be honest; deliberately misstating
+        capacity is grounds for immediate suspension.
+      </p>
+      <p>
+        Fees. ENTRA charges a default platform fee of five percent (5%, or 500 basis points) of the ticket
+        price on every ticket sold. The fee is passed to the buyer at checkout as a separate line item, so
+        merchants always receive their full list price. Enterprise merchants may negotiate custom fee
+        schedules, which take precedence over the default once agreed in writing.
+      </p>
+      <p>
+        Settlement. Payments are processed via Stripe Connect Destination Charges: the buyer pays at
+        ENTRA&rsquo;s checkout, ENTRA retains the platform fee, and the ticket price transfers to your
+        connected Stripe account. Payouts are released on the platform&rsquo;s standard post-event settlement
+        schedule unless a tailored schedule has been negotiated with your account team. You remain solely
+        responsible for producing and delivering the event as advertised, including door management and
+        customer communications. Either party may terminate this agreement with written notice to the other;
+        termination does not affect rights or obligations for orders already placed.
+      </p>
+    </div>
+
+    <!-- 3. Supported Events & Risk Tiers -->
+    <h2 class="text-[22px] font-bold text-white mt-12 mb-4 scroll-mt-24" id="risk">3. Supported Events &amp; Risk Tiers</h2>
+    <div class="text-[14.5px] text-lavender/90 leading-relaxed space-y-4">
+      <p>
+        Every event published on ENTRA is assigned a risk tier that determines its approval workflow before it
+        can go on sale. Tiers are assigned on the basis of refund exposure, physical safety, regulatory
+        requirements, and fraud signals. They exist to protect buyers, honest organizers, and the integrity of
+        the platform ecosystem.
+      </p>
+      <div class="card overflow-x-auto mt-2">
+        <table class="tbl min-w-[720px]">
+          <thead>
+            <tr>
+              <th class="w-[150px]">Tier</th>
+              <th class="w-[230px]">Definition</th>
+              <th>Examples</th>
+              <th class="w-[210px]">Workflow</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge badge-volt">Tier 1 · Low</span></td>
+              <td>Standard events with ordinary risk.</td>
+              <td>Concerts, conferences, workshops, theatre, club nights, licensed festivals.</td>
+              <td>Automatic approval, publish instantly.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-lav">Tier 2 · Elevated</span></td>
+              <td>Elevated refund, safety or regulatory risk.</td>
+              <td>Combat sports, large-scale festivals, age-restricted events, high-value VIP packages.</td>
+              <td>Manual review before going live.</td>
+            </tr>
+            <tr>
+              <td><span class="badge badge-signal">Tier 3 · Prohibited</span></td>
+              <td>Events ENTRA cannot support.</td>
+              <td>Unlawful gatherings, unlicensed gambling, hate or dangerous events, bulk-scalping schemes, events breaching Malaysian law.</td>
+              <td>Cannot be published.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        ENTRA may reclassify an event at any time — including after publication — if new information changes
+        its risk profile. A Tier 2 classification may also affect your settlement schedule, including extended
+        post-event payout holds while attendance and refund windows are reconciled. If you are unsure which
+        tier applies to your event, contact sales before publishing and our team will confirm.
+      </p>
+    </div>
+
+    <!-- 4. Destination Charges, Liability & Chargebacks -->
+    <h2 class="text-[22px] font-bold text-white mt-12 mb-4 scroll-mt-24" id="charges">4. Destination Charges, Liability &amp; Chargebacks</h2>
+    <div class="text-[14.5px] text-lavender/90 leading-relaxed space-y-4">
+      <p>
+        How the money moves. When a buyer completes checkout, the full payment is captured at ENTRA&rsquo;s
+        checkout. Under Stripe Connect Destination Charges, ENTRA retains the platform fee and the ticket
+        price transfers to your connected Stripe account, itemized per order in your merchant dashboard. You
+        can reconcile every order, fee, refund, and payout line as it happens, without waiting for a monthly
+        statement.
+      </p>
+      <p>
+        Refunds and chargebacks are the organizer&rsquo;s commercial liability. If a buyer disputes a charge,
+        the card network&rsquo;s dispute process applies, and the disputed amount together with any network
+        fees is debited from your connected account. ENTRA may freeze payouts to your organization while a
+        dispute investigation is underway, and may suspend the organization if disputes cluster around a
+        single event or merchant account.
+      </p>
+      <p>
+        Fraudulent patterns — staged chargebacks, bot-driven bulk purchasing, or misrepresentation of events
+        to buyers — may result in permanent removal from the platform. Where permitted by law, ENTRA may
+        withhold pending payouts attributable to confirmed fraudulent activity and cooperate with payment
+        networks and authorities as required.
+      </p>
+    </div>
+
+    <!-- 5. Governing Law & Contact -->
+    <h2 class="text-[22px] font-bold text-white mt-12 mb-4 scroll-mt-24" id="governing-law">5. Governing Law &amp; Contact</h2>
+    <div class="text-[14.5px] text-lavender/90 leading-relaxed space-y-4">
+      <p>
+        These agreements are governed by and construed in accordance with the laws of Malaysia, without regard
+        to its conflict-of-law principles. Any dispute arising out of or in connection with these agreements
+        is subject to the exclusive jurisdiction of the courts of Kuala Lumpur. The parties agree to attempt
+        good-faith resolution before initiating proceedings where circumstances allow.
+      </p>
+      <p>
+        Questions about these agreements, requests for signed copies, and legal notices may be sent to
+        <a href="mailto:legal@entra.sbs" class="text-volt no-underline hover:underline">legal@entra.sbs</a>.
+        Please include your account or organization ID where relevant so we can route your message quickly.
+        Merchants operating under negotiated Enterprise terms should reference those terms in all
+        correspondence.
+      </p>
+      <p>
+        Material changes to any agreement on this page will be announced here with a new version number and
+        effective date. We encourage you to review this page periodically. Continued use of ENTRA after the
+        effective date of a change constitutes acceptance of the updated terms.
+      </p>
+    </div>
+  </div>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav(null);
+</script>
+</body>
+</html>

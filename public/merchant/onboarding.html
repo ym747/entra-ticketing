@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Onboarding — ENTRA Merchants</title>
+  <meta name="description" content="Complete your ENTRA organizer onboarding: business profile, merchant agreement, identity verification, and payment setup."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <div class="max-w-3xl mx-auto px-5 py-12">
+    <div id="guard" class="py-24 text-center text-lavender/70">
+      <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
+      <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Loading your workspace…</p>
+    </div>
+
+    <div id="wiz" class="hidden">
+      <div class="mb-8">
+        <a href="/merchant/dashboard" class="text-[13px] text-lavender/70 hover:text-volt no-underline">&larr; Dashboard</a>
+        <h1 class="text-[28px] sm:text-[34px] font-bold text-white tracking-tight mt-1">Set up your organizer workspace</h1>
+        <p class="text-lavender/80 text-[14.5px] mt-2 leading-relaxed">Four quick steps between you and live sales on ENTRA.</p>
+      </div>
+
+      <div class="card p-6 sm:p-8">
+        <div class="grid md:grid-cols-[180px_1fr] gap-8">
+          <nav id="stepper" class="flex md:flex-col items-center md:items-stretch justify-between md:justify-start gap-3 md:gap-5" aria-label="Onboarding steps"></nav>
+          <div id="step-body"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav(null);
+
+  (function () {
+    const $ = (s) => document.querySelector(s);
+    const esc = ENTRA.esc;
+
+    let me = null;
+    let org = null;
+    let activeKey = null;
+
+    const BUSINESS_TYPES = [
+      ['individual', 'Individual'],
+      ['sole_prop', 'Sole proprietorship'],
+      ['sdn_bhd', 'Sdn Bhd (SSM registered)'],
+      ['enterprise', 'Enterprise'],
+    ];
+
+    const VOLUMES = [
+      ['1\u2013100', 100],
+      ['101\u2013500', 500],
+      ['501\u20132,000', 2000],
+      ['2,001\u201310,000', 10000],
+      ['10,000+', 20000],
+    ];
+    const VOLUME_MAP = {};
+    VOLUMES.forEach((v) => { VOLUME_MAP[v[0]] = v[1]; });
+
+    const STEPS = [
+      { key: 'profile', title: 'Business profile' },
+      { key: 'terms', title: 'Agree to terms' },
+      { key: 'identity', title: 'Identity verification' },
+      { key: 'payments', title: 'Payment setup' },
+    ];
+
+    const TERMS_BULLETS = [
+      'A 5% platform fee is added to each buyer\u2019s order at checkout \u2014 your listed ticket price is what you receive.',
+      'Ticket revenue settles automatically to your connected payout account after each event.',
+      'Refunds and chargebacks are the organizer\u2019s liability under the Merchant Sales Agreement.',
+    ];
+
+    const CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    const CHECK_SM = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    const CHECK_LG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    const SPINNER = '<span class="inline-block w-4 h-4 border-2 border-volt/30 border-t-volt rounded-full animate-spin shrink-0"></span>';
+
+    // Poll state (used when returning from hosted verification / payment onboarding).
+    let identityPolling = false, identityExhausted = false, identityTries = 0;
+    let stripePolling = false, stripeExhausted = false, stripeTries = 0;
+
+    // ---------------- step derivation ----------------
+    function stepDone(key) {
+      if (key === 'profile') return !!(org.name && org.business_type && org.industry);
+      if (key === 'terms') return !!org.tos_accepted_at;
+      if (key === 'identity') return org.identity_status === 'verified';
+      if (key === 'payments') return !!org.stripe_charges_enabled;
+      return false;
+    }
+    function firstIncomplete() {
+      for (const st of STEPS) { if (!stepDone(st.key)) return st.key; }
+      return null;
+    }
+    function identityBadge(st) {
+      if (st === 'verified') return '<span class="badge badge-volt">Verified</span>';
+      if (st === 'processing') return '<span class="badge badge-lav">Processing</span>';
+      if (st === 'requires_input') return '<span class="badge badge-signal">Needs attention</span>';
+      return '<span class="badge badge-muted">Not started</span>';
+    }
+
+    // ---------------- stepper ----------------
+    function renderStepper() {
+      const host = $('#stepper');
+      host.innerHTML = STEPS.map((st, i) => {
+        const done = stepDone(st.key);
+        const current = st.key === activeKey;
+        const circle = done
+          ? '<span class="w-9 h-9 rounded-full bg-volt text-ink flex items-center justify-center shrink-0">' + CHECK + '</span>'
+          : '<span class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-[14px] shrink-0 ' +
+            (current ? 'border-2 border-volt text-volt bg-volt/10' : 'border border-white/15 text-lavender/50') + '">' + (i + 1) + '</span>';
+        const labelCls = done ? 'text-white' : (current ? 'text-volt' : 'text-lavender/55');
+        return '<button type="button" data-step="' + st.key + '" class="flex flex-col md:flex-row items-center md:items-center gap-1.5 md:gap-3 md:text-left cursor-pointer bg-transparent border-0 p-0">' +
+          circle +
+          '<span class="text-[11px] md:text-[13px] font-semibold ' + labelCls + '">' + esc(st.title) + '</span>' +
+          '</button>';
+      }).join('');
+    }
+
+    // ---------------- step bodies ----------------
+    function btypeOptions() {
+      const cur = org.business_type || '';
+      return '<option value="">Select a type</option>' + BUSINESS_TYPES.map((t) =>
+        '<option value="' + t[0] + '"' + (cur === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>').join('');
+    }
+    function industryOptions() {
+      const cur = org.industry || '';
+      return '<option value="">Select an industry</option>' + ENTRA.INDUSTRIES.map((i) =>
+        '<option value="' + esc(i) + '"' + (cur === i ? ' selected' : '') + '>' + esc(i) + '</option>').join('');
+    }
+    function volumeOptions() {
+      const curNum = Number(org.expected_monthly_volume);
+      const found = VOLUMES.filter((v) => v[1] === curNum);
+      const cur = found.length ? found[0][0] : '';
+      return '<option value="">Select a range</option>' + VOLUMES.map((v) =>
+        '<option value="' + esc(v[0]) + '"' + (cur === v[0] ? ' selected' : '') + '>' + esc(v[0]) + '</option>').join('');
+    }
+
+    function profileHtml() {
+      const done = stepDone('profile');
+      return (
+        '<form id="ob-profile-form" novalidate>' +
+        '  <div class="flex flex-wrap items-center justify-between gap-3">' +
+        '    <h2 class="text-[19px] font-bold text-white">Business profile</h2>' +
+        (done ? '<span class="badge badge-volt">Completed</span>' : '') +
+        '  </div>' +
+        '  <p class="text-[13.5px] text-lavender/75 mt-2 leading-relaxed">This feeds your public organizer name and ENTRA\u2019s review checks.</p>' +
+        '  <div class="grid gap-4 mt-5">' +
+        '    <div><label class="label" for="ob-name">Legal entity name *</label><input class="input" id="ob-name" maxlength="120" value="' + esc(org.name || '') + '" placeholder="Fight Night Asia Sdn Bhd"/></div>' +
+        '    <div class="grid sm:grid-cols-2 gap-4">' +
+        '      <div><label class="label" for="ob-btype">Business type *</label><select class="select" id="ob-btype">' + btypeOptions() + '</select></div>' +
+        '      <div><label class="label" for="ob-ssm">SSM / registration number</label><input class="input" id="ob-ssm" maxlength="40" value="' + esc(org.ssm_number || '') + '" placeholder="202601001234 (A)"/></div>' +
+        '    </div>' +
+        '    <div class="grid sm:grid-cols-2 gap-4">' +
+        '      <div><label class="label" for="ob-web">Website or socials</label><input class="input" id="ob-web" maxlength="200" value="' + esc(org.website || '') + '" placeholder="instagram.com/yourorg"/></div>' +
+        '      <div><label class="label" for="ob-phone">Contact phone</label><input class="input" id="ob-phone" maxlength="30" value="' + esc(org.contact_phone || '') + '" placeholder="+60 12-345 6789"/></div>' +
+        '    </div>' +
+        '    <div class="grid sm:grid-cols-2 gap-4">' +
+        '      <div><label class="label" for="ob-industry">Primary industry *</label><select class="select" id="ob-industry">' + industryOptions() + '</select></div>' +
+        '      <div><label class="label" for="ob-volume">Expected monthly ticket volume</label><select class="select" id="ob-volume">' + volumeOptions() + '</select></div>' +
+        '    </div>' +
+        '    <div class="pt-1"><button type="submit" class="btn btn-volt" id="ob-save">' + (done ? 'Save changes' : 'Save and continue') + '</button></div>' +
+        '  </div>' +
+        '</form>'
+      );
+    }
+
+    function termsHtml() {
+      if (org.tos_accepted_at) {
+        return (
+          '<div>' +
+          '  <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[19px] font-bold text-white">Agree to terms</h2><span class="badge badge-volt">Accepted</span></div>' +
+          '  <p class="mt-3 text-[14px] text-lavender/85 leading-relaxed">You accepted the ENTRA Merchant Sales Agreement (version ' + esc(org.tos_version || '2026-12-v1') + ') on ' + esc(ENTRA.fmtDateTime(org.tos_accepted_at)) + '.</p>' +
+          '  <a href="/legal#sales-agreement" target="_blank" rel="noopener" class="inline-block mt-4 text-[13.5px] font-semibold text-volt no-underline hover:underline">Read the full Merchant Sales Agreement</a>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div>' +
+        '  <h2 class="text-[19px] font-bold text-white">Agree to terms</h2>' +
+        '  <ul class="grid gap-3 mt-4">' + TERMS_BULLETS.map((b) =>
+          '<li class="flex items-start gap-3"><span class="text-volt mt-1 shrink-0">' + CHECK_SM + '</span><span class="text-[14px] text-lavender/90 leading-relaxed">' + esc(b) + '</span></li>').join('') + '</ul>' +
+        '  <a href="/legal#sales-agreement" target="_blank" rel="noopener" class="inline-block mt-4 text-[13.5px] font-semibold text-volt no-underline hover:underline">Read the full Merchant Sales Agreement</a>' +
+        '  <form id="ob-terms-form" class="mt-6 grid gap-4" novalidate>' +
+        '    <label class="flex items-start gap-3 cursor-pointer"><input type="checkbox" id="ob-tos" class="checkbox mt-0.5"/><span class="text-[13.5px] text-lavender/90 leading-relaxed">I have read and accept the ENTRA Merchant Sales Agreement (version 2026-12-v1).</span></label>' +
+        '    <div><button type="submit" class="btn btn-volt" id="ob-accept" disabled>I accept</button></div>' +
+        '  </form>' +
+        '</div>'
+      );
+    }
+
+    function identityHtml() {
+      const st = org.identity_status;
+      const verified = st === 'verified';
+      let note = '';
+      if (!verified && st === 'processing') {
+        note = identityPolling
+          ? '<div class="mt-4 flex items-center gap-3 text-[13.5px] text-lavender/80">' + SPINNER + '<span>Waiting for the verification result \u2014 this page updates automatically.</span></div>'
+          : '<div class="mt-4 text-[13.5px] text-lavender/80">Verification is in progress. Refresh this page in a minute to see the result.</div>';
+        if (identityExhausted) note = '<div class="mt-4 text-[13.5px] text-lavender/80">Still processing \u2014 refresh this page in a minute to see the result.</div>';
+      } else if (st === 'requires_input') {
+        note = '<div class="mt-4 p-3.5 rounded-xl border border-signal/40 bg-signal/10 text-[13.5px] text-signal leading-relaxed">Verification needs another look \u2014 start again with a clearer document.</div>';
+      }
+      return (
+        '<div>' +
+        '  <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[19px] font-bold text-white">Identity verification</h2>' + identityBadge(st) + '</div>' +
+        '  <p class="mt-3 text-[14px] text-lavender/85 leading-relaxed">' + (verified
+          ? 'Your identity is confirmed. No further action needed here.'
+          : 'Upload a government-issued photo ID (MyKad, passport or driving licence). It takes about two minutes and most checks clear within minutes.') + '</p>' +
+        note +
+        (verified ? '' :
+          '<div class="mt-5"><button type="button" class="btn btn-volt" data-verify-identity>' + (st === 'requires_input' ? 'Try verification again' : 'Verify my identity') + '</button></div>') +
+        '</div>'
+      );
+    }
+
+    function paymentsHtml() {
+      const connected = !!org.stripe_charges_enabled;
+      let note = '';
+      if (!connected) {
+        if (stripePolling) note = '<div class="mt-4 flex items-center gap-3 text-[13.5px] text-lavender/80">' + SPINNER + '<span>Finishing your connection \u2014 this page updates automatically.</span></div>';
+        else if (stripeExhausted) note = '<div class="mt-4 text-[13.5px] text-lavender/80">Still connecting \u2014 refresh this page in a moment, or start setup again.</div>';
+      }
+      return (
+        '<div>' +
+        '  <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-[19px] font-bold text-white">Payment setup</h2>' +
+        (connected ? '<span class="badge badge-volt">Connected</span>' : '<span class="badge badge-muted">Not connected</span>') + '</div>' +
+        '  <p class="mt-3 text-[14px] text-lavender/85 leading-relaxed">' + (connected
+          ? 'Payouts are connected. Ticket revenue settles to your account automatically after each event.'
+          : 'Connect your payout account once and ENTRA handles settlements after every event. One-time setup, a few minutes.') + '</p>' +
+        note +
+        (connected ? '' : '<div class="mt-5"><button type="button" class="btn btn-volt" data-connect-pay>Set up payments</button></div>') +
+        '</div>'
+      );
+    }
+
+    function completeHtml() {
+      return (
+        '<div class="text-center py-6">' +
+        '  <div class="w-14 h-14 rounded-full bg-volt text-ink flex items-center justify-center mx-auto glow-volt">' + CHECK_LG + '</div>' +
+        '  <h2 class="text-[22px] sm:text-[26px] font-bold text-white tracking-tight mt-5">Onboarding complete \u2014 awaiting ENTRA approval.</h2>' +
+        '  <p class="text-lavender/80 text-[14.5px] mt-3 max-w-md mx-auto leading-relaxed">An ENTRA admin reviews your identity and business profile before live publishing unlocks. You can build events as drafts right now.</p>' +
+        '  <div class="flex flex-wrap gap-3 justify-center mt-7">' +
+        '    <a href="/merchant/dashboard" class="btn btn-volt">Go to dashboard</a>' +
+        '    <a href="/merchant/events/new" class="btn btn-ghost">Build your first event</a>' +
+        '  </div>' +
+        '</div>'
+      );
+    }
+
+    function renderBody() {
+      const host = $('#step-body');
+      if (activeKey === 'profile') host.innerHTML = profileHtml();
+      else if (activeKey === 'terms') host.innerHTML = termsHtml();
+      else if (activeKey === 'identity') host.innerHTML = identityHtml();
+      else if (activeKey === 'payments') host.innerHTML = paymentsHtml();
+      else host.innerHTML = completeHtml();
+    }
+
+    // preserve in-progress typing across background re-renders (polling)
+    function render(preserve) {
+      const body = $('#step-body');
+      const snapshot = {};
+      if (preserve) {
+        body.querySelectorAll('input[id], select[id], textarea[id]').forEach((el) => {
+          if (el.type === 'checkbox') snapshot[el.id] = el.checked;
+          else snapshot[el.id] = el.value;
+        });
+      }
+      renderStepper();
+      renderBody();
+      Object.keys(snapshot).forEach((id) => {
+        const el = body.querySelector('#' + id);
+        if (!el) return;
+        if (el.type === 'checkbox') el.checked = !!snapshot[id];
+        else el.value = snapshot[id];
+      });
+    }
+
+    // ---------------- actions ----------------
+    async function refreshMe() {
+      me = await ENTRA.api('merchant?action=me', { auth: true });
+      org = me.org;
+    }
+
+    async function saveProfile() {
+      const name = $('#ob-name').value.trim();
+      const btype = $('#ob-btype').value;
+      const industry = $('#ob-industry').value;
+      if (!name) { ENTRA.toast('Enter your legal entity name.', 'signal'); $('#ob-name').focus(); return; }
+      if (!btype) { ENTRA.toast('Select a business type.', 'signal'); $('#ob-btype').focus(); return; }
+      if (!industry) { ENTRA.toast('Select your primary industry.', 'signal'); $('#ob-industry').focus(); return; }
+      const volLabel = $('#ob-volume').value;
+      const patch = {
+        name: name,
+        business_type: btype,
+        ssm_number: $('#ob-ssm').value.trim() || null,
+        website: $('#ob-web').value.trim() || null,
+        contact_phone: $('#ob-phone').value.trim() || null,
+        industry: industry,
+        expected_monthly_volume: volLabel ? (VOLUME_MAP[volLabel] || null) : null,
+      };
+      const btn = $('#ob-save');
+      btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        const { error } = await ENTRA.supa().from('organizations').update(patch).eq('id', org.id);
+        if (error) throw error;
+        ENTRA.toast('Profile saved.', 'volt');
+        await refreshMe();
+        activeKey = firstIncomplete() || 'complete';
+        render(false);
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not save your profile.', 'signal');
+        btn.disabled = false;
+        btn.textContent = stepDone('profile') ? 'Save changes' : 'Save and continue';
+      }
+    }
+
+    async function acceptTerms() {
+      if (!$('#ob-tos').checked) { ENTRA.toast('Tick the acceptance box first.', 'signal'); return; }
+      const btn = $('#ob-accept');
+      btn.disabled = true; btn.textContent = 'Accepting…';
+      try {
+        const { error } = await ENTRA.supa().from('organizations')
+          .update({ tos_accepted_at: new Date().toISOString(), tos_version: '2026-12-v1' })
+          .eq('id', org.id);
+        if (error) throw error;
+        ENTRA.toast('Terms accepted.', 'volt');
+        await refreshMe();
+        activeKey = firstIncomplete() || 'complete';
+        render(false);
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not record your acceptance.', 'signal');
+        btn.disabled = false;
+        btn.textContent = 'I accept';
+      }
+    }
+
+    async function startIdentity(btn) {
+      btn.disabled = true; btn.textContent = 'Starting…';
+      try {
+        const r = await ENTRA.api('merchant?action=create-identity-session', { method: 'POST', auth: true });
+        location.href = r.url;
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not start identity verification.', 'signal');
+        btn.disabled = false;
+        btn.textContent = 'Verify my identity';
+      }
+    }
+
+    async function startPayments(btn) {
+      btn.disabled = true; btn.textContent = 'Starting…';
+      try {
+        const r = await ENTRA.api('merchant?action=create-connect-link', { method: 'POST', auth: true });
+        location.href = r.url;
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not start payment setup.', 'signal');
+        btn.disabled = false;
+        btn.textContent = 'Set up payments';
+      }
+    }
+
+    // ---------------- delegation ----------------
+    $('#step-body').addEventListener('submit', (e) => {
+      if (e.target.id === 'ob-profile-form') { e.preventDefault(); saveProfile(); }
+      else if (e.target.id === 'ob-terms-form') { e.preventDefault(); acceptTerms(); }
+    });
+    $('#step-body').addEventListener('change', (e) => {
+      if (e.target.id === 'ob-tos') {
+        const btn = $('#ob-accept');
+        if (btn) btn.disabled = !e.target.checked;
+      }
+    });
+    $('#step-body').addEventListener('click', (e) => {
+      const idBtn = e.target.closest('[data-verify-identity]');
+      const payBtn = e.target.closest('[data-connect-pay]');
+      if (idBtn) startIdentity(idBtn);
+      else if (payBtn) startPayments(payBtn);
+    });
+    $('#stepper').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-step]');
+      if (!btn) return;
+      activeKey = btn.dataset.step;
+      render(false);
+    });
+
+    // ---------------- return-trip polling ----------------
+    function fetchOrgRow() {
+      return ENTRA.supa().from('organizations')
+        .select('identity_status,stripe_charges_enabled').eq('id', org.id).single();
+    }
+
+    function startIdentityPoll() {
+      if (identityPolling) return;
+      identityPolling = true;
+      const tick = async () => {
+        if (org.identity_status === 'verified') { identityPolling = false; return; }
+        if (identityTries >= 12) {
+          identityPolling = false;
+          identityExhausted = true;
+          render(true);
+          return;
+        }
+        identityTries++;
+        try {
+          const { data } = await fetchOrgRow();
+          if (data) {
+            org.identity_status = data.identity_status;
+            org.stripe_charges_enabled = data.stripe_charges_enabled;
+          }
+        } catch (e) { /* keep polling */ }
+        if (org.identity_status === 'verified') {
+          identityPolling = false;
+          ENTRA.toast('Identity verified.', 'volt');
+          render(true);
+          return;
+        }
+        if (org.identity_status === 'requires_input') {
+          identityPolling = false;
+          render(true);
+          return;
+        }
+        render(true);
+        setTimeout(tick, 3000);
+      };
+      setTimeout(tick, 3000);
+    }
+
+    function startStripePoll() {
+      if (stripePolling) return;
+      stripePolling = true;
+      const tick = async () => {
+        if (org.stripe_charges_enabled) { stripePolling = false; return; }
+        if (stripeTries >= 20) {
+          stripePolling = false;
+          stripeExhausted = true;
+          render(true);
+          return;
+        }
+        stripeTries++;
+        try {
+          const { data } = await fetchOrgRow();
+          if (data) {
+            org.stripe_charges_enabled = data.stripe_charges_enabled;
+            org.identity_status = data.identity_status;
+          }
+        } catch (e) { /* keep polling */ }
+        if (org.stripe_charges_enabled) {
+          stripePolling = false;
+          ENTRA.toast('Payments connected.', 'volt');
+          render(true);
+          return;
+        }
+        render(true);
+        setTimeout(tick, 3000);
+      };
+      setTimeout(tick, 3000);
+    }
+
+    // ---------------- init ----------------
+    (async function init() {
+      const user = await ENTRA.getSessionUser();
+      if (!user) { location.href = '/merchant/login?next=/merchant/onboarding'; return; }
+      try {
+        me = await ENTRA.api('merchant?action=me', { auth: true });
+      } catch (e) {
+        location.href = '/merchant/login?next=/merchant/onboarding';
+        return;
+      }
+      org = me.org;
+      activeKey = firstIncomplete() || 'complete';
+
+      $('#guard').classList.add('hidden');
+      $('#wiz').classList.remove('hidden');
+      render(false);
+
+      const params = new URLSearchParams(location.search);
+      const returned = params.get('identity') === 'returned' || params.get('stripe') === 'returned';
+      if (returned && org.identity_status !== 'verified') startIdentityPoll();
+      if (params.get('stripe') === 'returned' && !org.stripe_charges_enabled) startStripePoll();
+    })();
+  })();
+</script>
+</body>
+</html>

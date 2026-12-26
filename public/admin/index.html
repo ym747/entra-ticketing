@@ -1,192 +1,1004 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Platform admin · ENTRA</title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script>tailwind.config={theme:{extend:{colors:{ink:'#07040F',ink2:'#0D0821',midnight:'#120B3A',signal:'#FF4F5E',volt:'#E8FF5A',lav:'#B9B2F0'},fontFamily:{grotesk:['"Space Grotesk"','sans-serif']}}}};</script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="/assets/config.js"></script>
-<link rel="stylesheet" href="/assets/theme.css">
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Control center — ENTRA</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
 </head>
-<body class="font-grotesk min-h-screen bg-ink text-white antialiased grid-bg">
-<div id="chrome-nav"></div>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
 
-<main class="max-w-6xl mx-auto px-4 pb-24">
-  <div class="flex flex-wrap items-center justify-between gap-3 mt-10 mb-8">
-    <div>
-      <h1 class="text-3xl md:text-4xl font-bold tracking-tight">Platform control</h1>
-      <p class="text-lav mt-1">Ledger, reconciliation, and organizer kill-switch.</p>
+<main class="flex-1">
+  <div class="max-w-7xl mx-auto px-5 py-8 w-full">
+
+    <!-- boot gate -->
+    <div id="boot" class="py-24 text-center text-lavender/70">
+      <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
+      <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Verifying session…</p>
     </div>
-    <button id="refresh" class="btn btn-ghost">↻ Refresh</button>
-  </div>
 
-  <!-- KPIs -->
-  <section id="kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"></section>
-
-  <!-- Merchants -->
-  <section class="panel p-5 md:p-6 mb-8">
-    <h2 class="text-lg font-bold mb-4">Organizers</h2>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm min-w-[52rem]">
-        <thead>
-          <tr class="text-left text-lav uppercase text-xs tracking-widest border-b border-[color:var(--line)]">
-            <th class="py-3 pr-4">Organization</th>
-            <th class="py-3 pr-4">Owner</th>
-            <th class="py-3 pr-4">Stripe</th>
-            <th class="py-3 pr-4 text-right">Net reserve</th>
-            <th class="py-3 pr-4 text-center">Status</th>
-            <th class="py-3 text-right">Kill-switch</th>
-          </tr>
-        </thead>
-        <tbody id="orgs"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Reconciliation -->
-  <section class="panel p-5 md:p-6">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div>
-        <h2 class="text-lg font-bold">Reconciliation</h2>
-        <p class="text-lav text-sm">Supabase orders vs ledger entries. Compare totals against the Stripe Dashboard balance report for full assurance.</p>
+    <!-- console (revealed after the boot gate passes) -->
+    <div id="console" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-[28px] sm:text-[34px] font-bold text-white tracking-tight">ENTRA Control Center</h1>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="chip" id="admin-chip" style="text-transform:none;letter-spacing:.02em"></span>
+          <button class="btn btn-ghost btn-sm" id="signout-btn" type="button">Sign out</button>
+        </div>
       </div>
-      <button id="recon" class="btn btn-volt !py-2">Run check</button>
+      <div class="flex flex-wrap gap-2 mt-7" id="tabs"></div>
+      <div id="tab-content" class="mt-6"></div>
     </div>
-    <div id="recon-out" class="text-sm text-lav">Click “Run check” to compare paid orders with ledger sale rows.</div>
-  </section>
+
+  </div>
 </main>
 
-<script src="/assets/entra.js"></script>
+<div id="footer"></div>
+
+<div id="modal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-5" style="background:rgba(7,4,15,.8);backdrop-filter:blur(6px)"></div>
+
 <script>
-let ORGS = [];
+  ENTRA.mountNav(null);
 
-const sum = (rows, t) => rows.filter((r) => r.type === t).reduce((s, r) => s + r.amount_sen, 0);
+  (function () {
+    'use strict';
 
-function renderKpis(ledger) {
-  const gross = sum(ledger, 'sale');
-  const feesEarned = -sum(ledger, 'platform_fee');
-  const refunds = -sum(ledger, 'refund');
-  const payouts = -sum(ledger, 'payout');
-  const pendingReserves = gross - feesEarned - refunds - payouts;
-  const cards = [
-    ['Gross volume', fmtSen(gross), ''],
-    ['Platform fees earned', fmtSen(feesEarned), 'text-[color:var(--volt)]'],
-    ['Pending organizer reserves', fmtSen(pendingReserves), ''],
-    ['Refunds', fmtSen(refunds), 'text-[#fca5a5]'],
-  ];
-  document.getElementById('kpis').innerHTML = cards.map(([l, v, c]) => `
-    <div class="panel p-5">
-      <p class="label !mb-1">${l}</p>
-      <p class="text-2xl font-bold mono ${c}">${v}</p>
-    </div>`).join('');
-}
+    const esc = ENTRA.esc;
+    const fmtRM = ENTRA.fmtRM;
+    const fmtDate = ENTRA.fmtDate;
+    const fmtDateTime = ENTRA.fmtDateTime;
+    const $id = (id) => document.getElementById(id);
 
-async function renderOrgs(ledger, orgs) {
-  const byOrg = {};
-  for (const l of ledger) byOrg[l.org_id] = (byOrg[l.org_id] || 0) + l.amount_sen;
+    const modalEl = $id('modal');
+    const tabsEl = $id('tabs');
+    const contentEl = $id('tab-content');
 
-  document.getElementById('orgs').innerHTML = orgs.map((o) => {
-    const owner = o.profiles || {};
-    const net = byOrg[o.id] || 0;
-    return `
-    <tr class="border-b border-[color:var(--line)] ${o.is_frozen ? 'bg-[rgba(255,79,94,.06)]' : ''}">
-      <td class="py-3 pr-4">
-        <b class="block">${esc(o.name)}</b>
-        <span class="text-lav text-xs mono">${o.stripe_account_id ? esc(o.stripe_account_id) : 'not onboarded'}</span>
-      </td>
-      <td class="py-3 pr-4 text-lav">${esc(owner.full_name || '')}<br><span class="text-xs">${esc(owner.email || '')}</span></td>
-      <td class="py-3 pr-4">
-        <span class="chip ${o.charges_enabled ? 'chip-ok' : 'chip-warn'}">${o.charges_enabled ? 'charges' : 'no charges'}</span>
-        <span class="chip ${o.payouts_enabled ? 'chip-ok' : 'chip-warn'}">${o.payouts_enabled ? 'payouts' : 'no payouts'}</span>
-      </td>
-      <td class="py-3 pr-4 text-right mono font-bold ${net < 0 ? 'text-[#fca5a5]' : 'text-[color:var(--volt)]'}">${fmtSen(net)}</td>
-      <td class="py-3 pr-4 text-center">${o.is_frozen ? '<span class="chip chip-err">FROZEN</span>' : '<span class="chip chip-ok">active</span>'}</td>
-      <td class="py-3 text-right">
-        <button data-freeze="${o.id}" data-frozen="${o.is_frozen}"
-          class="btn ${o.is_frozen ? 'btn-volt' : 'btn-signal'} !py-1.5 !px-3 text-xs">
-          ${o.is_frozen ? 'Unfreeze' : 'Freeze payouts'}
-        </button>
-      </td>
-    </tr>`;
-  }).join('');
+    const TABS = [
+      { id: 'overview', label: 'Overview' },
+      { id: 'orders', label: 'Orders' },
+      { id: 'merchants', label: 'Merchants' },
+      { id: 'events', label: 'Events' },
+      { id: 'inquiries', label: 'Inquiries' },
+      { id: 'logs', label: 'Audit log' },
+    ];
 
-  document.querySelectorAll('[data-freeze]').forEach((b) => b.onclick = async () => {
-    b.disabled = true;
-    try {
-      await window.api('/api/admin-toggle-payout', {
-        method: 'POST',
-        body: JSON.stringify({ org_id: b.dataset.freeze, is_frozen: b.dataset.frozen !== 'true' }),
+    const ui = {
+      tab: 'overview',
+      ordersStatus: 'all',
+      inquiryType: 'all',
+      inquiryStatus: 'all',
+    };
+    let bootOverview = null;
+
+    // =====================================================
+    // API wrapper — everything hits /api/admin?action=…
+    // =====================================================
+    async function adminApi(action, opts) {
+      opts = opts || {};
+      let path = 'admin?action=' + action;
+      if (opts.params) path += '&' + opts.params;
+      return ENTRA.api(path, { method: opts.method, body: opts.body, auth: true });
+    }
+
+    // =====================================================
+    // Modal system
+    // =====================================================
+    function openModal(innerHtml) {
+      modalEl.innerHTML =
+        '<div class="card max-w-lg w-full p-6 relative" role="dialog" aria-modal="true">' +
+        '  <button type="button" id="modal-x" class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-lavender hover:text-signal text-[24px] leading-none" aria-label="Close">&times;</button>' +
+        innerHtml +
+        '</div>';
+      modalEl.classList.remove('hidden');
+      modalEl.querySelector('#modal-x').addEventListener('click', closeModal);
+    }
+
+    function closeModal() {
+      modalEl.classList.add('hidden');
+      modalEl.innerHTML = '';
+    }
+
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modalEl.classList.contains('hidden')) closeModal();
+    });
+
+    // =====================================================
+    // Shared UI helpers
+    // =====================================================
+    function badge(cls, label) {
+      return '<span class="badge ' + cls + '">' + label + '</span>';
+    }
+
+    function orderBadge(status) {
+      const map = {
+        paid: ['badge-volt', 'Paid'],
+        held: ['badge-lav', 'Held'],
+        refunded: ['badge-signal', 'Refunded'],
+        expired: ['badge-muted', 'Expired'],
+        cancelled: ['badge-muted', 'Cancelled'],
+      };
+      const m = map[status];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', esc(status || 'Unknown'));
+    }
+
+    function ticketBadge(status) {
+      const map = {
+        valid: ['badge-volt', 'Valid'],
+        used: ['badge-lav', 'Scanned'],
+        void: ['badge-signal', 'Void'],
+      };
+      const m = map[status];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', esc(status || 'Unknown'));
+    }
+
+    function identityBadge(s) {
+      const map = {
+        verified: ['badge-volt', 'Verified'],
+        processing: ['badge-lav', 'Processing'],
+        requires_input: ['badge-signal', 'Requires input'],
+        unverified: ['badge-muted', 'Unverified'],
+      };
+      const m = map[s];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', esc(s || 'Unverified'));
+    }
+
+    function approvalBadge(s) {
+      const map = {
+        approved: ['badge-volt', 'Approved'],
+        pending: ['badge-lav', 'Pending'],
+        suspended: ['badge-signal', 'Suspended'],
+      };
+      const m = map[s];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', esc(s || 'Pending'));
+    }
+
+    function eventStatusBadge(s) {
+      const map = {
+        live: ['badge-volt', 'Live'],
+        draft: ['badge-muted', 'Draft'],
+        pending_review: ['badge-lav', 'In review'],
+        paused: ['badge-signal', 'Paused'],
+        hidden: ['badge-muted', 'Hidden'],
+      };
+      const m = map[s];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', esc(s || 'Unknown'));
+    }
+
+    function riskBadge(t) {
+      const map = { 1: ['badge-muted', 'Tier 1'], 2: ['badge-lav', 'Tier 2'], 3: ['badge-signal', 'Tier 3'] };
+      const m = map[Number(t)];
+      return m ? badge(m[0], m[1]) : badge('badge-muted', 'Tier 1');
+    }
+
+    function pill(active) {
+      return 'px-4 py-2 rounded-full text-[13.5px] transition-colors ' +
+        (active
+          ? 'bg-volt text-ink font-bold'
+          : 'border border-white/10 text-lavender font-semibold hover:text-white hover:border-white/30');
+    }
+
+    function loadingHtml() {
+      let rows = '';
+      for (let i = 0; i < 7; i++) {
+        rows += '<div class="card p-4 animate-pulse"><div class="h-4 bg-white/10 rounded" style="width:' + (30 + ((i * 13) % 45)) + '%"></div></div>';
+      }
+      return '<div class="grid gap-2.5">' + rows + '</div>';
+    }
+
+    async function withBusy(btn, busyLabel, fn) {
+      if (!btn) return fn();
+      const old = btn.textContent;
+      btn.disabled = true;
+      if (busyLabel) btn.textContent = busyLabel;
+      try {
+        return await fn();
+      } finally {
+        btn.disabled = false;
+        if (busyLabel) btn.textContent = old;
+      }
+    }
+
+    function tableWrap(head, body) {
+      return '<div class="card overflow-hidden"><div class="overflow-x-auto"><table class="tbl">' +
+        '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+    }
+
+    // =====================================================
+    // Tab system
+    // =====================================================
+    function renderTabs() {
+      tabsEl.innerHTML = TABS.map((t) =>
+        '<button type="button" class="' + pill(ui.tab === t.id) + '" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+      ).join('');
+    }
+
+    tabsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      ui.tab = b.dataset.tab;
+      renderTabs();
+      renderTab();
+    });
+
+    async function renderTab() {
+      const id = ui.tab;
+      contentEl.innerHTML = loadingHtml();
+      try {
+        if (id === 'overview') await renderOverview();
+        else if (id === 'orders') await renderOrders();
+        else if (id === 'merchants') await renderMerchants();
+        else if (id === 'events') await renderEvents();
+        else if (id === 'inquiries') await renderInquiries();
+        else if (id === 'logs') await renderLogs();
+      } catch (e) {
+        contentEl.innerHTML =
+          '<div class="card p-10 text-center">' +
+          '  <p class="text-signal font-semibold text-[15px]">' + esc((e && e.message) || 'Something went wrong.') + '</p>' +
+          '  <button type="button" class="btn btn-ghost btn-sm mt-4" id="tab-retry">Retry</button>' +
+          '</div>';
+        const r = $id('tab-retry');
+        if (r) r.addEventListener('click', () => renderTab());
+      }
+    }
+
+    // =====================================================
+    // TAB — Overview
+    // =====================================================
+    function kpiCard(label, value, sub, volt) {
+      return '<div class="card p-5">' +
+        '  <div class="text-[11px] tracking-[0.14em] uppercase text-lavender/60 mb-2">' + esc(label) + '</div>' +
+        '  <div class="text-[24px] font-bold leading-none ' + (volt ? 'text-volt' : 'text-white') + '">' + value + '</div>' +
+        (sub ? '<div class="text-[12px] text-lavender/60 mt-2.5">' + sub + '</div>' : '') +
+        '</div>';
+    }
+
+    async function renderOverview() {
+      let data = null;
+      if (bootOverview) {
+        data = bootOverview;
+        bootOverview = null;
+      } else {
+        data = await adminApi('overview');
+      }
+      const k = (data && data.kpis) || {};
+
+      const kpis =
+        kpiCard('Gross volume', esc(fmtRM(k.gross_volume_cents)), '', true) +
+        kpiCard('Platform fees', esc(fmtRM(k.platform_fees_cents)), '', true) +
+        kpiCard('Organizer reserves', esc(fmtRM(k.organizer_reserves_cents)), 'owed to organizers, pre-settlement', true) +
+        kpiCard('Paid orders', esc(k.paid_orders || 0), '+ held ' + esc(k.held_orders || 0) + ' &middot; refunded ' + esc(k.refunded_orders || 0)) +
+        kpiCard('Merchants', esc(k.merchants || 0), 'approved ' + esc(k.approved_merchants || 0)) +
+        kpiCard('Live events', esc(k.live_events || 0), '') +
+        kpiCard('Open inquiries', esc(k.open_inquiries || 0), '') +
+        kpiCard('Tickets issued', esc(k.tickets_issued || 0), 'checked in ' + esc(k.tickets_checked_in || 0));
+
+      const recent = (data && data.recent_orders) || [];
+      const rows = recent.map((o) =>
+        '<tr>' +
+        '  <td class="whitespace-nowrap text-lavender/90">' + esc(fmtDateTime(o.created_at)) + '</td>' +
+        '  <td class="font-semibold text-white">' + esc((o.events && o.events.title) || 'Unknown event') + '</td>' +
+        '  <td class="text-lavender/90">' + esc(o.buyer_email || '—') + '</td>' +
+        '  <td class="whitespace-nowrap font-semibold">' + esc(fmtRM(o.total_cents)) + '</td>' +
+        '  <td>' + orderBadge(o.status) + '</td>' +
+        '</tr>'
+      ).join('');
+
+      contentEl.innerHTML =
+        '<div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">' + kpis + '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-3 mt-9 mb-3">' +
+        '  <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Recent orders</h2>' +
+        '  <button type="button" class="btn btn-ghost btn-sm" id="ov-open-orders">View all orders</button>' +
+        '</div>' +
+        tableWrap(
+          '<th>Created</th><th>Event</th><th>Buyer</th><th>Total</th><th>Status</th>',
+          rows || '<tr><td colspan="5" class="text-center text-lavender/50 py-8">No orders yet.</td></tr>'
+        );
+
+      const v = $id('ov-open-orders');
+      if (v) v.addEventListener('click', () => {
+        ui.tab = 'orders';
+        renderTabs();
+        renderTab();
       });
-      toast('Kill-switch updated — sales ' + (b.dataset.frozen === 'true' ? 'resumed' : 'paused') + ' for this organizer', 'ok');
-      await load();
-    } catch (e) { toast(e.message, 'err'); b.disabled = false; }
-  });
-}
+    }
 
-async function runRecon() {
-  const out = document.getElementById('recon-out');
-  const [ordersRes, ledgerRes] = await Promise.all([
-    ENTRA.sb.from('orders').select('id, status, stripe_session_id, buyer_email, created_at').in('status', ['paid', 'refunded']),
-    ENTRA.sb.from('ledger_entries').select('stripe_balance_txn_id, type, amount_sen, org_id, created_at'),
-  ]);
-  const orders = ordersRes.data || [];
-  const ledger = ledgerRes.data || [];
-  const saleTxns = new Set(ledger.filter((l) => l.type === 'sale').map((l) => l.stripe_balance_txn_id));
-  const paidSessions = new Set(orders.filter((o) => o.status === 'paid' || o.status === 'refunded').map((o) => o.stripe_session_id).filter(Boolean));
+    // =====================================================
+    // TAB — Orders
+    // =====================================================
+    async function renderOrders() {
+      const status = ui.ordersStatus;
+      const params = status !== 'all' ? 'status=' + encodeURIComponent(status) : '';
+      const data = await adminApi('orders', { params });
+      const orders = data.orders || [];
 
-  const paidNoLedger = orders.filter((o) => o.status !== 'refunded' && o.stripe_session_id && !saleTxns.has(o.stripe_session_id));
-  const orphanSales = ledger.filter((l) => l.type === 'sale' && !l.stripe_balance_txn_id.startsWith('demo_') && !paidSessions.has(l.stripe_balance_txn_id));
-  const refundedOrders = orders.filter((o) => o.status === 'refunded');
-  const refundRows = ledger.filter((l) => l.type === 'refund');
+      const options = ['all', 'paid', 'held', 'refunded', 'expired', 'cancelled'].map((s) =>
+        '<option value="' + s + '"' + (s === status ? ' selected' : '') + '>' +
+        (s === 'all' ? 'All statuses' : s.charAt(0).toUpperCase() + s.slice(1)) + '</option>'
+      ).join('');
 
-  const li = (arr, fmt) => arr.length
-    ? `<ul class="list-disc pl-5 space-y-1 mt-1">${arr.slice(0, 8).map(fmt).join('')}${arr.length > 8 ? `<li class="text-lav">…and ${arr.length - 8} more</li>` : ''}</ul>`
-    : '<span class="text-[color:var(--volt)] font-bold">OK — none found</span>';
+      const rows = orders.map((o) => {
+        const acts = ['<button type="button" class="btn btn-ghost btn-sm" data-act="tickets" data-id="' + esc(o.id) + '">Tickets</button>'];
+        if (o.status === 'paid') {
+          acts.push('<button type="button" class="btn btn-signal btn-sm" data-act="refund" data-id="' + esc(o.id) + '">Refund</button>');
+          acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="resend" data-id="' + esc(o.id) + '">Resend email</button>');
+        }
+        return '<tr>' +
+          '  <td class="whitespace-nowrap text-lavender/90">' + esc(fmtDateTime(o.created_at)) + '</td>' +
+          '  <td class="font-semibold text-white">' + esc((o.events && o.events.title) || 'Unknown event') + '</td>' +
+          '  <td><div class="text-[#EFEDFA]">' + esc(o.buyer_email || '—') + '</div>' +
+               (o.buyer_ip ? '<div class="text-[11.5px] text-lavender/60 font-mono mt-0.5">' + esc(o.buyer_ip) + '</div>' : '') + '</td>' +
+          '  <td class="whitespace-nowrap"><div class="font-semibold">' + esc(fmtRM(o.total_cents)) + '</div>' +
+               '<div class="text-[11.5px] text-lavender/60">fee ' + esc(fmtRM(o.fee_cents)) + '</div></td>' +
+          '  <td>' + orderBadge(o.status) + '</td>' +
+          '  <td><div class="flex flex-wrap gap-1.5">' + acts.join('') + '</div></td>' +
+          '</tr>';
+      }).join('');
 
-  out.innerHTML = `
-    <div class="space-y-4">
-      <div>
-        <p class="font-bold text-white">Paid orders without a ledger 'sale' row <span class="chip ${paidNoLedger.length ? 'chip-err' : 'chip-ok'}">${paidNoLedger.length}</span></p>
-        ${li(paidNoLedger, (o) => `<li class="mono text-xs">${esc(o.id)} · ${esc(o.buyer_email)} — webhook may have failed, check Vercel logs</li>`)}
-      </div>
-      <div>
-        <p class="font-bold text-white">Ledger sale rows with no matching paid order <span class="chip ${orphanSales.length ? 'chip-warn' : 'chip-ok'}">${orphanSales.length}</span></p>
-        ${li(orphanSales, (l) => `<li class="mono text-xs">${esc(l.stripe_balance_txn_id)} · ${fmtSen(l.amount_sen)} — order changed or deleted</li>`)}
-      </div>
-      <div>
-        <p class="font-bold text-white">Refunded orders vs refund ledger rows <span class="chip ${refundRows.length < refundedOrders.length ? 'chip-err' : 'chip-ok'}">${refundedOrders.length} orders / ${refundRows.length} rows</span></p>
-        ${refundRows.length < refundedOrders.length ? '<p class="text-[#fca5a5] mt-1">Some refunds are missing ledger rows — re-fire the webhook from the Stripe Dashboard.</p>' : '<span class="text-[color:var(--volt)] font-bold">OK</span>'}
-      </div>
-    </div>`;
-}
+      contentEl.innerHTML =
+        '<div class="flex flex-wrap items-center gap-3 mb-4">' +
+        '  <span class="text-[11px] tracking-[0.12em] uppercase text-lavender font-semibold">Status</span>' +
+        '  <select class="select" id="orders-status" style="width:auto">' + options + '</select>' +
+        '  <span class="text-[12.5px] text-lavender/60">' + orders.length + ' order' + (orders.length === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        (orders.length
+          ? tableWrap(
+              '<th>Created</th><th>Event</th><th>Buyer</th><th>Total</th><th>Status</th><th>Actions</th>',
+              rows
+            )
+          : '<div class="card p-10 text-center text-lavender/60 text-[14px]">No orders match this filter.</div>');
 
-async function load() {
-  const [ledgerRes, orgsRes] = await Promise.all([
-    ENTRA.sb.from('ledger_entries').select('org_id, type, amount_sen').order('created_at', { ascending: false }).limit(5000),
-    ENTRA.sb.from('organizations').select('id, name, stripe_account_id, charges_enabled, payouts_enabled, is_frozen, profiles!inner(email, full_name)'),
-  ]);
-  ORGS = orgsRes.data || [];
-  renderKpis(ledgerRes.data || []);
-  await renderOrgs(ledgerRes.data || [], ORGS);
-}
+      $id('orders-status').addEventListener('change', (e) => {
+        ui.ordersStatus = e.target.value;
+        renderTab();
+      });
 
-async function main() {
-  await mountNav('/admin/index.html');
-  if (!ENTRA.ready || !ENTRA.sb) return;
-  const auth = await requireRole(['admin']);
-  if (!auth) return;
+      contentEl.querySelectorAll('[data-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const o = orders.find((x) => x.id === b.dataset.id);
+          if (!o) return;
+          if (b.dataset.act === 'tickets') openTicketsModal(o);
+          else if (b.dataset.act === 'refund') openRefundModal(o);
+          else if (b.dataset.act === 'resend') resendTicket(b, o);
+        });
+      });
+    }
 
-  document.getElementById('refresh').onclick = () => { toast('Refreshing…'); load(); };
-  document.getElementById('recon').onclick = () => runRecon().catch((e) => toast(e.message, 'err'));
-  await load();
-}
-main().catch((e) => { console.error(e); toast('Page error: ' + e.message, 'err'); });
+    async function resendTicket(btn, o) {
+      try {
+        await withBusy(btn, 'Sending…', async () => {
+          await adminApi('resend-ticket', { method: 'POST', body: { order_id: o.id } });
+          ENTRA.toast('Ticket email re-sent.', 'volt');
+        });
+      } catch (e) {
+        ENTRA.toast((e && e.message) || 'Could not re-send the email.', 'signal');
+        return;
+      }
+      await renderTab();
+    }
+
+    function openTicketsModal(row) {
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Tickets — ' + esc((row.events && row.events.title) || 'Unknown event') + '</h3>' +
+        '<div id="tickets-meta" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[13px] text-lavender/85"></div>' +
+        '<div id="tickets-list" class="mt-5 grid gap-2" style="max-height:60vh;overflow-y:auto">' +
+        '  <div class="h-14 bg-white/[0.05] rounded-xl animate-pulse"></div>' +
+        '  <div class="h-14 bg-white/[0.05] rounded-xl animate-pulse"></div>' +
+        '</div>'
+      );
+
+      adminApi('order-tickets', { params: 'order_id=' + encodeURIComponent(row.id) })
+        .then((data) => {
+          const meta = modalEl.querySelector('#tickets-meta');
+          const list = modalEl.querySelector('#tickets-list');
+          if (!meta || !list) return;
+          const order = data.order || {};
+          const tickets = data.tickets || [];
+          const title = (order.events && order.events.title) || (row.events && row.events.title) || 'Unknown event';
+
+          meta.innerHTML =
+            '<span>' + esc(order.buyer_email || row.buyer_email || '—') + '</span>' +
+            '<span class="font-semibold text-white">' + esc(fmtRM(order.total_cents != null ? order.total_cents : row.total_cents)) + '</span>' +
+            orderBadge(order.status || row.status) +
+            '<span class="font-mono text-[11.5px] text-lavender/60">#' + esc(String(order.id || row.id).slice(0, 8)) + ' · ' + esc(title) + '</span>';
+
+          if (!tickets.length) {
+            list.innerHTML = '<p class="text-lavender/60 text-[13.5px] text-center py-4">No tickets were issued for this order.</p>';
+            return;
+          }
+
+          const skus = [].concat((row.events && row.events.tiers) || [], (row.events && row.events.combos) || []);
+          list.innerHTML = tickets.map((t) => {
+            const tier = (skus.find((s) => s.id === t.tier_id) || {}).name || 'Admission';
+            const code = String(t.qr_hash || '').slice(0, 8).toUpperCase();
+            return '<div class="p-3 rounded-xl border border-white/10 bg-white/[0.03] flex flex-wrap items-center gap-x-3 gap-y-1.5">' +
+              '  <div class="flex-1 min-w-[130px]">' +
+              '    <span class="font-bold text-white text-[14px]">' + esc(tier) + '</span>' +
+              (t.seat_label ? '<span class="text-[12px] text-lavender/70 ml-1.5">' + esc(t.seat_label) + '</span>' : '') +
+              '  </div>' +
+              '  <span class="font-mono text-[13px] text-volt">' + esc(code) + '</span>' +
+              ticketBadge(t.status) +
+              '  <span class="text-[12px] ' + (t.checked_in ? 'text-volt font-semibold' : 'text-lavender/60') + '">' +
+              (t.checked_in ? '&#10003; Checked in' : 'Not checked in') + '</span>' +
+              (t.used_at ? '<span class="text-[12px] text-lavender/70 w-full">Used ' + esc(fmtDateTime(t.used_at)) + '</span>' : '') +
+              '</div>';
+          }).join('');
+        })
+        .catch((e) => {
+          const list = modalEl.querySelector('#tickets-list');
+          if (list) list.innerHTML = '<p class="text-signal text-[13.5px] py-2">' + esc((e && e.message) || 'Could not load tickets.') + '</p>';
+        });
+    }
+
+    function openRefundModal(row) {
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Refund order</h3>' +
+        '<p class="text-lavender text-[14px] mt-3 leading-relaxed">Refund order for <span class="text-white font-semibold">' + esc(row.buyer_email || 'the buyer') + '</span> (' + esc(fmtRM(row.total_cents)) + ')? Tickets will be voided immediately. Stripe processes the refund to the buyer&rsquo;s card.</p>' +
+        '<p class="text-[11.5px] font-mono text-lavender/60 mt-3">#' + esc(String(row.id).slice(0, 8)) + '</p>' +
+        '<div class="flex flex-wrap gap-3 mt-6">' +
+        '  <button type="button" class="btn btn-ghost" id="rf-cancel">Cancel</button>' +
+        '  <button type="button" class="btn btn-signal" id="rf-confirm">Refund now</button>' +
+        '</div>'
+      );
+      $id('rf-cancel').addEventListener('click', closeModal);
+      $id('rf-confirm').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Refunding…';
+        try {
+          await adminApi('refund-order', { method: 'POST', body: { order_id: row.id } });
+          ENTRA.toast('Refunded.', 'volt');
+          closeModal();
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Refund failed.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Refund now';
+          return;
+        }
+        await renderTab();
+      });
+    }
+
+    // =====================================================
+    // TAB — Merchants
+    // =====================================================
+    async function renderMerchants() {
+      const data = await adminApi('organizations');
+      const orgs = data.organizations || [];
+
+      const rows = orgs.map((o) => {
+        const acts = [];
+        if (o.approval_status !== 'approved') {
+          acts.push('<button type="button" class="btn btn-volt btn-sm" data-act="approve" data-id="' + esc(o.id) + '">Approve</button>');
+        }
+        acts.push(o.is_suspended
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-act="unsuspend" data-id="' + esc(o.id) + '">Unsuspend</button>'
+          : '<button type="button" class="btn btn-signal btn-sm" data-act="suspend" data-id="' + esc(o.id) + '">Suspend</button>');
+        acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="fee" data-id="' + esc(o.id) + '">Fee</button>');
+        acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="identity" data-id="' + esc(o.id) + '">Identity</button>');
+        if (o.stripe_account_id) {
+          acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="stripe" data-id="' + esc(o.id) + '">Sync Stripe</button>');
+        }
+        return '<tr>' +
+          '  <td><div class="font-bold text-white">' + esc(o.name || 'Unnamed organization') + '</div>' +
+               (o.owner_email ? '<div class="text-[11.5px] text-lavender/60 mt-0.5">' + esc(o.owner_email) + '</div>' : '') + '</td>' +
+          '  <td>' + identityBadge(o.identity_status) + '</td>' +
+          '  <td>' + approvalBadge(o.approval_status) + '</td>' +
+          '  <td>' + (o.stripe_charges_enabled ? badge('badge-volt', 'Connected') : badge('badge-muted', 'Not connected')) + '</td>' +
+          '  <td class="whitespace-nowrap font-semibold">' + esc((o.fee_bps || 0) / 100) + '%</td>' +
+          '  <td>' + (o.is_suspended ? badge('badge-signal', 'Suspended') : badge('badge-muted', 'Active')) + '</td>' +
+          '  <td><div class="flex flex-wrap gap-1.5">' + acts.join('') + '</div></td>' +
+          '</tr>';
+      }).join('');
+
+      contentEl.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-3 mb-3">' +
+        '  <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Organizations</h2>' +
+        '  <span class="text-[12.5px] text-lavender/60">' + orgs.length + ' merchant' + (orgs.length === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        (orgs.length
+          ? tableWrap(
+              '<th>Organization</th><th>Identity</th><th>Approval</th><th>Payments</th><th>Fee</th><th>Suspended</th><th>Actions</th>',
+              rows
+            )
+          : '<div class="card p-10 text-center text-lavender/60 text-[14px]">No organizations have signed up yet.</div>');
+
+      contentEl.querySelectorAll('[data-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const o = orgs.find((x) => x.id === b.dataset.id);
+          if (!o) return;
+          const act = b.dataset.act;
+          if (act === 'approve') approveMerchant(b, o);
+          else if (act === 'suspend') openSuspendModal(o);
+          else if (act === 'unsuspend') setSuspended(b, o, false);
+          else if (act === 'fee') openFeeModal(o);
+          else if (act === 'identity') openIdentityModal(o);
+          else if (act === 'stripe') syncStripe(b, o);
+        });
+      });
+    }
+
+    async function approveMerchant(btn, o) {
+      try {
+        await withBusy(btn, 'Approving…', async () => {
+          await adminApi('approve-merchant', { method: 'POST', body: { org_id: o.id } });
+          ENTRA.toast('Merchant approved.', 'volt');
+        });
+      } catch (e) {
+        ENTRA.toast((e && e.message) || 'Approval failed.', 'signal');
+        return;
+      }
+      await renderTab();
+    }
+
+    async function setSuspended(btn, o, value) {
+      try {
+        await withBusy(btn, null, async () => {
+          await adminApi('update-org', { method: 'POST', body: { org_id: o.id, is_suspended: value } });
+          ENTRA.toast(value ? 'Merchant suspended.' : 'Merchant unsuspended.', 'volt');
+        });
+      } catch (e) {
+        ENTRA.toast((e && e.message) || 'Update failed.', 'signal');
+        return;
+      }
+      await renderTab();
+    }
+
+    async function syncStripe(btn, o) {
+      try {
+        await withBusy(btn, 'Syncing…', async () => {
+          await adminApi('stripe-status', { method: 'POST', body: { org_id: o.id } });
+          ENTRA.toast('Stripe status synced.', 'volt');
+        });
+      } catch (e) {
+        ENTRA.toast((e && e.message) || 'Sync failed.', 'signal');
+        return;
+      }
+      await renderTab();
+    }
+
+    function openSuspendModal(o) {
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Suspend merchant</h3>' +
+        '<p class="text-lavender text-[14px] mt-3 leading-relaxed">Suspend <span class="text-white font-semibold">' + esc(o.name || 'this organization') + '</span>? Their storefront stops accepting purchases until you unsuspend them.</p>' +
+        '<div class="flex flex-wrap gap-3 mt-6">' +
+        '  <button type="button" class="btn btn-ghost" id="sp-cancel">Cancel</button>' +
+        '  <button type="button" class="btn btn-signal" id="sp-confirm">Suspend now</button>' +
+        '</div>'
+      );
+      $id('sp-cancel').addEventListener('click', closeModal);
+      $id('sp-confirm').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          await adminApi('update-org', { method: 'POST', body: { org_id: o.id, is_suspended: true } });
+          ENTRA.toast('Merchant suspended.', 'volt');
+          closeModal();
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Could not suspend.', 'signal');
+          btn.disabled = false;
+          return;
+        }
+        await renderTab();
+      });
+    }
+
+    function openFeeModal(o) {
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Platform fee</h3>' +
+        '<p class="text-lavender text-[13.5px] mt-2">Set the per-ticket platform fee for <span class="text-white font-semibold">' + esc(o.name || 'this organization') + '</span>.</p>' +
+        '<div class="mt-5">' +
+        '  <label class="label" for="fee-pct">Platform fee %</label>' +
+        '  <input class="input" id="fee-pct" type="number" step="0.5" min="0" max="20" value="' + ((o.fee_bps || 0) / 100) + '"/>' +
+        '  <p class="text-[12px] text-lavender/60 mt-2">Applied to new orders. 0&ndash;20%.</p>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-3 mt-6">' +
+        '  <button type="button" class="btn btn-ghost" id="fee-cancel">Cancel</button>' +
+        '  <button type="button" class="btn btn-volt" id="fee-save">Save fee</button>' +
+        '</div>'
+      );
+      $id('fee-cancel').addEventListener('click', closeModal);
+      const input = $id('fee-pct');
+      input.focus();
+      input.select();
+      $id('fee-save').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const pct = parseFloat(input.value);
+        if (isNaN(pct) || pct < 0 || pct > 20) {
+          ENTRA.toast('Enter a fee between 0 and 20%.', 'signal');
+          return;
+        }
+        btn.disabled = true;
+        try {
+          await adminApi('update-org', { method: 'POST', body: { org_id: o.id, fee_bps: Math.round(pct * 100) } });
+          ENTRA.toast('Fee updated.', 'volt');
+          closeModal();
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Could not update the fee.', 'signal');
+          btn.disabled = false;
+          return;
+        }
+        await renderTab();
+      });
+    }
+
+    function openIdentityModal(o) {
+      const opts = ['unverified', 'processing', 'verified', 'requires_input'].map((s) =>
+        '<option value="' + s + '"' + (s === o.identity_status ? ' selected' : '') + '>' +
+        s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ') + '</option>'
+      ).join('');
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Identity status</h3>' +
+        '<p class="text-lavender text-[13.5px] mt-2">Identity verification state for <span class="text-white font-semibold">' + esc(o.name || 'this organization') + '</span>.</p>' +
+        '<div class="mt-5">' +
+        '  <label class="label" for="id-status">Status</label>' +
+        '  <select class="select" id="id-status">' + opts + '</select>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-3 mt-6">' +
+        '  <button type="button" class="btn btn-ghost" id="id-cancel">Cancel</button>' +
+        '  <button type="button" class="btn btn-volt" id="id-save">Save status</button>' +
+        '</div>'
+      );
+      $id('id-cancel').addEventListener('click', closeModal);
+      $id('id-save').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const identity = $id('id-status').value;
+        btn.disabled = true;
+        try {
+          await adminApi('update-org', { method: 'POST', body: { org_id: o.id, identity_status: identity } });
+          ENTRA.toast('Identity status updated.', 'volt');
+          closeModal();
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Could not update identity status.', 'signal');
+          btn.disabled = false;
+          return;
+        }
+        await renderTab();
+      });
+    }
+
+    // =====================================================
+    // TAB — Events
+    // =====================================================
+    async function renderEvents() {
+      const data = await adminApi('events');
+      const events = data.events || [];
+
+      const rows = events.map((ev) => {
+        const acts = [];
+        if (ev.status !== 'live') {
+          acts.push('<button type="button" class="btn btn-volt btn-sm" data-act="live" data-id="' + esc(ev.id) + '">Set live</button>');
+        }
+        if (ev.status === 'live') {
+          acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="paused" data-id="' + esc(ev.id) + '">Pause</button>');
+        }
+        if (ev.status !== 'hidden') {
+          acts.push('<button type="button" class="btn btn-ghost btn-sm" data-act="hidden" data-id="' + esc(ev.id) + '">Hide</button>');
+        }
+        return '<tr>' +
+          '  <td><div class="font-bold text-white">' + esc(ev.title || 'Untitled event') + '</div>' +
+               '<div class="text-[11.5px] text-lavender/60 mt-0.5 font-mono">/' + esc(ev.slug || '') + '</div></td>' +
+          '  <td class="text-lavender/90">' + esc((ev.organizations && ev.organizations.name) || '—') + '</td>' +
+          '  <td class="text-lavender/90">' + esc(ev.category || '—') + '</td>' +
+          '  <td class="whitespace-nowrap text-lavender/90">' + esc(fmtDate(ev.event_date)) + '</td>' +
+          '  <td>' + riskBadge(ev.risk_tier) + '</td>' +
+          '  <td>' + eventStatusBadge(ev.status) + '</td>' +
+          '  <td><div class="flex flex-wrap gap-1.5">' + acts.join('') + '</div></td>' +
+          '</tr>';
+      }).join('');
+
+      contentEl.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-3 mb-3">' +
+        '  <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Events</h2>' +
+        '  <span class="text-[12.5px] text-lavender/60">' + events.length + ' event' + (events.length === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        (events.length
+          ? tableWrap(
+              '<th>Event</th><th>Organizer</th><th>Category</th><th>Date</th><th>Risk</th><th>Status</th><th>Actions</th>',
+              rows
+            )
+          : '<div class="card p-10 text-center text-lavender/60 text-[14px]">No events have been created yet.</div>');
+
+      contentEl.querySelectorAll('[data-act]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const ev = events.find((x) => x.id === b.dataset.id);
+          if (ev) setEventStatus(b, ev, b.dataset.act);
+        });
+      });
+    }
+
+    async function setEventStatus(btn, ev, status) {
+      const msgs = { live: 'Event set live.', paused: 'Event paused.', hidden: 'Event hidden.' };
+      try {
+        await withBusy(btn, null, async () => {
+          await adminApi('toggle-event', { method: 'POST', body: { event_id: ev.id, status } });
+          ENTRA.toast(msgs[status] || 'Event updated.', 'volt');
+        });
+      } catch (e) {
+        ENTRA.toast((e && e.message) || 'Update failed.', 'signal');
+        return;
+      }
+      await renderTab();
+    }
+
+    // =====================================================
+    // TAB — Inquiries
+    // =====================================================
+    async function renderInquiries() {
+      const t = ui.inquiryType;
+      const st = ui.inquiryStatus;
+      let params = '';
+      if (t !== 'all') params += 'type=' + encodeURIComponent(t);
+      if (st !== 'all') params += (params ? '&' : '') + 'status=' + encodeURIComponent(st);
+
+      const data = await adminApi('inquiries', { params });
+      const inquiries = data.inquiries || [];
+
+      const typePills = ['all', 'sales', 'support', 'partnership', 'waitlist', 'other'].map((x) =>
+        '<button type="button" class="' + pill(t === x) + '" data-type="' + x + '">' +
+        (x === 'all' ? 'All' : esc(x.charAt(0).toUpperCase() + x.slice(1))) + '</button>'
+      ).join('');
+
+      const statusOpts = ['all', 'new', 'contacted', 'closed'].map((s) =>
+        '<option value="' + s + '"' + (s === st ? ' selected' : '') + '>' +
+        (s === 'all' ? 'All statuses' : s.charAt(0).toUpperCase() + s.slice(1)) + '</option>'
+      ).join('');
+
+      const cards = inquiries.map((q) => {
+        const statusSel =
+          '<select class="select" data-status="' + esc(q.id) + '" style="width:auto;padding:7px 34px 7px 12px;font-size:12.5px;border-radius:10px">' +
+          ['new', 'contacted', 'closed'].map((s) =>
+            '<option value="' + s + '"' + (s === q.status ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>'
+          ).join('') +
+          '</select>';
+
+        const meta = [
+          '<span class="font-bold text-white">' + esc(q.full_name || 'Unknown') + '</span>',
+          q.email ? '<a class="text-lavender no-underline hover:text-volt" href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>' : '',
+          q.company_name ? '<span class="text-lavender/80">' + esc(q.company_name) + '</span>' : '',
+          q.industry ? '<span class="text-lavender/80">' + esc(q.industry) + '</span>' : '',
+          q.estimated_monthly_tickets ? '<span class="text-lavender/80">~' + esc(q.estimated_monthly_tickets) + ' tickets/mo</span>' : '',
+        ].filter(Boolean).join('');
+
+        return '<div class="card p-5">' +
+          '  <div class="flex flex-wrap items-center gap-3">' +
+          '    <span class="badge badge-lav uppercase">' + esc(q.inquiry_type || 'other') + '</span>' +
+          '    <span class="text-[12px] text-lavender/60">' + esc(fmtDateTime(q.created_at)) + '</span>' +
+          '    <div class="ml-auto flex flex-wrap items-center gap-2">' + statusSel +
+          '      <button type="button" class="btn btn-volt btn-sm" data-reply="' + esc(q.id) + '">Reply by email</button>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-[13.5px]">' + meta + '</div>' +
+          (q.message ? '<p class="mt-3 text-[14px] text-lavender/90 whitespace-pre-line leading-relaxed">' + esc(q.message) + '</p>' : '') +
+          '</div>';
+      }).join('');
+
+      contentEl.innerHTML =
+        '<div class="flex flex-wrap items-center gap-2 mb-4">' + typePills +
+        '  <select class="select ml-auto" id="inq-status" style="width:auto">' + statusOpts + '</select>' +
+        '</div>' +
+        (inquiries.length
+          ? '<div class="grid gap-3">' + cards + '</div>'
+          : '<div class="card p-10 text-center text-lavender/60 text-[14px]">No inquiries match this filter.</div>');
+
+      contentEl.querySelectorAll('[data-type]').forEach((b) => {
+        b.addEventListener('click', () => {
+          ui.inquiryType = b.dataset.type;
+          renderTab();
+        });
+      });
+
+      $id('inq-status').addEventListener('change', (e) => {
+        ui.inquiryStatus = e.target.value;
+        renderTab();
+      });
+
+      contentEl.querySelectorAll('[data-status]').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          try {
+            await adminApi('update-inquiry', { method: 'POST', body: { id: sel.dataset.status, status: sel.value } });
+            ENTRA.toast('Status updated.', 'volt');
+          } catch (e) {
+            ENTRA.toast((e && e.message) || 'Could not update status.', 'signal');
+          }
+          await renderTab();
+        });
+      });
+
+      contentEl.querySelectorAll('[data-reply]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const q = inquiries.find((x) => x.id === b.dataset.reply);
+          if (q) openReplyModal(q);
+        });
+      });
+    }
+
+    function openReplyModal(q) {
+      const subject = '[ENTRA] Re: your ' + (q.inquiry_type || 'support') + ' enquiry';
+      openModal(
+        '<h3 class="text-[18px] font-bold text-white pr-8">Reply by email</h3>' +
+        '<div class="mt-5 grid gap-4">' +
+        '  <div>' +
+        '    <label class="label" for="re-to">To</label>' +
+        '    <input class="input" id="re-to" readonly value="' + esc(q.email || '') + '"/>' +
+        '  </div>' +
+        '  <div>' +
+        '    <label class="label" for="re-subject">Subject</label>' +
+        '    <input class="input" id="re-subject" maxlength="200" value="' + esc(subject) + '"/>' +
+        '  </div>' +
+        '  <div>' +
+        '    <label class="label" for="re-message">Message</label>' +
+        '    <textarea class="input" id="re-message" rows="6"></textarea>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-3 mt-6">' +
+        '  <button type="button" class="btn btn-ghost" id="re-cancel">Cancel</button>' +
+        '  <button type="button" class="btn btn-volt" id="re-send">Send email</button>' +
+        '</div>'
+      );
+      $id('re-message').value = 'Hi ' + (q.full_name || 'there') + ',\n\n';
+      $id('re-cancel').addEventListener('click', closeModal);
+      $id('re-send').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const to = ($id('re-to').value || '').trim();
+        const subjectVal = $id('re-subject').value.trim();
+        const messageVal = $id('re-message').value;
+        if (!to) { ENTRA.toast('This inquiry has no email address.', 'signal'); return; }
+        if (!subjectVal || !messageVal.trim()) { ENTRA.toast('Subject and message are required.', 'signal'); return; }
+        btn.disabled = true;
+        btn.textContent = 'Sending…';
+        try {
+          await adminApi('send-email', { method: 'POST', body: { to, subject: subjectVal, message: messageVal } });
+          ENTRA.toast('Email sent.', 'volt');
+          closeModal();
+        } catch (err) {
+          ENTRA.toast((err && err.message) || 'Could not send the email.', 'signal');
+          btn.disabled = false;
+          btn.textContent = 'Send email';
+        }
+      });
+    }
+
+    // =====================================================
+    // TAB — Audit log
+    // =====================================================
+    async function renderLogs() {
+      const data = await adminApi('logs');
+      const logs = data.logs || [];
+
+      const rows = logs.map((l) => {
+        let meta = '';
+        if (l.meta != null) {
+          try { meta = JSON.stringify(l.meta); } catch (err) { meta = String(l.meta); }
+        }
+        let metaHtml = esc(meta.length > 80 ? meta.slice(0, 80) : meta);
+        if (meta.length > 80) metaHtml += '&hellip;';
+        return '<tr>' +
+          '  <td class="whitespace-nowrap text-lavender/90">' + esc(fmtDateTime(l.created_at)) + '</td>' +
+          '  <td class="text-lavender/90">' + esc(l.admin_email || '—') + '</td>' +
+          '  <td><span class="font-mono text-[12.5px] text-volt">' + esc(l.action || '') + '</span></td>' +
+          '  <td class="whitespace-nowrap"><span class="text-[13px]">' + esc(l.target_type || '—') + '</span> ' +
+               '<span class="font-mono text-[12px] text-lavender/80">' + esc(l.target_id == null ? '' : String(l.target_id).slice(0, 8)) + '</span></td>' +
+          '  <td><span class="font-mono text-[11.5px] text-lavender/70 break-all">' + metaHtml + '</span></td>' +
+          '</tr>';
+      }).join('');
+
+      contentEl.innerHTML =
+        '<div class="flex flex-wrap items-center justify-between gap-3 mb-3">' +
+        '  <h2 class="text-[13px] tracking-[0.16em] uppercase text-lavender font-semibold">Admin actions</h2>' +
+        '  <span class="text-[12.5px] text-lavender/60">Last ' + logs.length + ' entries</span>' +
+        '</div>' +
+        (logs.length
+          ? tableWrap(
+              '<th>When</th><th>Admin</th><th>Action</th><th>Target</th><th>Meta</th>',
+              rows
+            )
+          : '<div class="card p-10 text-center text-lavender/60 text-[14px]">No admin actions have been logged yet.</div>');
+    }
+
+    // =====================================================
+    // Boot gate + gate screens
+    // =====================================================
+    function renderNotAdmin() {
+      const boot = $id('boot');
+      boot.innerHTML =
+        '<div class="card p-10 max-w-md mx-auto text-center mt-10">' +
+        '  <div class="text-signal font-bold text-[18px]">This account is not a provisioned super admin.</div>' +
+        '  <p class="text-lavender text-[14px] mt-2.5 leading-relaxed">Access to the ENTRA control center is restricted to provisioned administrators.</p>' +
+        '  <button type="button" class="btn btn-ghost mt-6" id="gate-signout">Sign out</button>' +
+        '</div>';
+      $id('gate-signout').addEventListener('click', async () => {
+        const btn = $id('gate-signout');
+        btn.disabled = true;
+        try { await ENTRA.supa().auth.signOut(); } catch (err) { /* proceed anyway */ }
+        location.href = '/';
+      });
+    }
+
+    function renderBootError(e) {
+      const msg = (e && e.message) || 'Network error. Please try again.';
+      ENTRA.toast(msg, 'signal');
+      const boot = $id('boot');
+      boot.innerHTML =
+        '<div class="card p-10 max-w-md mx-auto text-center mt-10">' +
+        '  <div class="text-signal font-bold text-[17px]">Could not load the control center</div>' +
+        '  <p class="text-lavender text-[14px] mt-2.5">' + esc(msg) + '</p>' +
+        '  <button type="button" class="btn btn-volt mt-6" id="boot-retry">Retry</button>' +
+        '</div>';
+      $id('boot-retry').addEventListener('click', () => {
+        boot.innerHTML =
+          '<div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>' +
+          '<p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Verifying session…</p>';
+        boot();
+      });
+    }
+
+    async function boot() {
+      const supa = ENTRA.supa();
+      if (!supa) {
+        renderBootError({ message: 'Server configuration is missing. Contact the platform team.' });
+        return;
+      }
+
+      const user = await ENTRA.getSessionUser();
+      if (!user) {
+        location.href = '/admin/login';
+        return;
+      }
+
+      const { data: lvl } = await supa.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!lvl || lvl.currentLevel !== 'aal2') {
+        location.href = '/admin/login';
+        return;
+      }
+
+      try {
+        bootOverview = await adminApi('overview');
+      } catch (e) {
+        if (e && e.code === 'forbidden') {
+          renderNotAdmin();
+          return;
+        }
+        renderBootError(e);
+        return;
+      }
+
+      $id('boot').classList.add('hidden');
+      $id('console').classList.remove('hidden');
+      $id('admin-chip').textContent = user.email || 'admin';
+      renderTabs();
+      renderTab();
+    }
+
+    // =====================================================
+    // Top bar
+    // =====================================================
+    $id('signout-btn').addEventListener('click', async () => {
+      const btn = $id('signout-btn');
+      btn.disabled = true;
+      try { await ENTRA.supa().auth.signOut(); } catch (err) { /* proceed anyway */ }
+      location.href = '/';
+    });
+
+    boot();
+  })();
 </script>
 </body>
 </html>

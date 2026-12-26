@@ -1,264 +1,326 @@
-/**
- * ENTRA — Unified Super-Admin API (1 Vercel Serverless Function)
- * Routes via ?action=overview | send-email | refund-order | toggle-event | update-org | stripe-status | order-tickets | resend-ticket
- */
-const Stripe = require('stripe');
-const { Resend } = require('resend');
-const { ok, supabaseAdmin } = require('../lib/server');
+// ============================================================
+// ENTRA — api/admin.js
+// Super Admin endpoints (ADMIN_EMAILS + bearer session; every
+// action is audit-logged to public.admin_logs):
+//   GET  ?action=overview                       KPIs + recent orders
+//   GET  ?action=inquiries[&type=&status=]      inbox
+//   GET  ?action=order-tickets&order_id=        tickets of an order
+//   POST ?action=send-email                     reply to an inquiry
+//   POST ?action=refund-order                   Stripe refund + void
+//   POST ?action=resend-ticket                  re-deliver ticket email
+//   POST ?action=toggle-event                   live/paused/hidden/...
+//   POST ?action=update-org                     fee/approval/suspend
+//   POST ?action=stripe-status                  sync a Connect account
+//   POST ?action=update-inquiry                 new/contacted/closed
+//   POST ?action=approve-merchant               approval gate + email
+// ============================================================
+const {
+  supabaseAdmin, stripeClient, resendClient, ok, err, allowCors,
+  readJson, APP_URL,
+} = require('../lib/server');
 const { requireAdmin, logAdminAction } = require('../lib/admin-auth');
-
-function getOrderCents(o) {
-  const direct = o.total_cents ?? o.amount_cents ?? o.total ?? (o.amount ? o.amount * 100 : 0);
-  if (Number(direct) > 0) return Number(direct);
-
-  let items = o.items;
-  if (typeof items === 'string') {
-    try { items = JSON.parse(items); } catch { items = []; }
-  }
-  if (!Array.isArray(items)) return 0;
-
-  return items.reduce((sum, item) => {
-    const qty = Number(item.qty ?? item.quantity ?? 1) || 1;
-    const unitCents =
-      Number(item.price_cents ?? item.unit_price_cents ?? item.amount_cents ?? 0) ||
-      Math.round((Number(item.price ?? item.unit_price ?? item.amount ?? 0) || 0) * 100);
-    return sum + qty * unitCents;
-  }, 0);
-}
+const { ticketEmail, merchantApprovedEmail, qrAttachments } = require('../lib/email-templates');
 
 module.exports = async (req, res) => {
+  if (allowCors(req, res)) return;
+  const supabase = supabaseAdmin();
+  const action = req.query.action;
+
   try {
-    const admin = await requireAdmin(req, res);
+    const admin = await requireAdmin(req, res, supabase);
     if (!admin) return;
+    const adminEmail = admin.email.toLowerCase();
 
-    const action = String(req.query.action || '').trim();
-    const supabase = supabaseAdmin();
+    // ---------------- overview ----------------
+    if (req.method === 'GET' && action === 'overview') {
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('id, status, subtotal_cents, fee_cents, total_cents, buyer_email, created_at, events (title, slug)')
+        .order('created_at', { ascending: false })
+        .limit(500);
+      const all = orders || [];
+      const paid = all.filter((o) => o.status === 'paid');
+      const gross = paid.reduce((s, o) => s + o.total_cents, 0);
+      const fees = paid.reduce((s, o) => s + o.fee_cents, 0);
+      const reserves = paid.reduce((s, o) => s + o.subtotal_cents, 0);
 
-    // ── OVERVIEW ───────────────────────────────────────────────
-    if (action === 'overview' && req.method === 'GET') {
-      const [orgsRes, eventsRes, ordersRes, ticketsRes, logsRes] = await Promise.all([
-        supabase.from('organizations').select('*'),
-        supabase.from('events').select('*'),
-        supabase.from('orders').select('*, events(title)').limit(200),
-        supabase.from('tickets').select('*'),
-        supabase.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(100),
-      ]);
-
-      if (orgsRes.error) return res.status(500).json({ error: 'organizations: ' + orgsRes.error.message });
-      if (eventsRes.error) return res.status(500).json({ error: 'events: ' + eventsRes.error.message });
-      if (ordersRes.error) return res.status(500).json({ error: 'orders: ' + ordersRes.error.message });
-      if (ticketsRes.error) return res.status(500).json({ error: 'tickets: ' + ticketsRes.error.message });
-
-      const orgs = orgsRes.data || [];
-      const events = eventsRes.data || [];
-      const orders = ordersRes.data || [];
-      const tickets = ticketsRes.data || [];
-      const logs = logsRes.error ? [] : (logsRes.data || []);
-
-      const normalizedOrders = orders
-        .map((o) => ({
-          ...o,
-          total_cents: getOrderCents(o),
-          buyer_email: o.buyer_email || o.email || o.customer_email || '',
-        }))
-        .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-
-      const paidOrders = normalizedOrders.filter((o) => o.status === 'paid' || o.status === 'completed');
-      const refundedOrders = normalizedOrders.filter((o) => o.status === 'refunded');
-      const uniqueBuyers = new Set(
-        paidOrders.map((o) => String(o.buyer_email || '').toLowerCase()).filter(Boolean)
-      );
+      const { count: merchants } = await supabase.from('organizations').select('id', { count: 'exact', head: true });
+      const { count: approved } = await supabase.from('organizations').select('id', { count: 'exact', head: true }).eq('approval_status', 'approved');
+      const { count: liveEvents } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('status', 'live');
+      const { count: openInquiries } = await supabase.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'new');
+      const { count: ticketsIssued } = await supabase.from('tickets').select('id', { count: 'exact', head: true });
+      const { count: checkedIn } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('checked_in', true);
 
       return ok(res, {
-        admin: { email: admin.email },
-        stats: {
-          total_merchants: orgs.length,
-          connected_merchants: orgs.filter((o) => Boolean(o.stripe_account_id)).length,
-          total_buyers: uniqueBuyers.size,
-          total_events: events.length,
-          paid_orders: paidOrders.length,
-          refunded_orders: refundedOrders.length,
-          tickets_sold: tickets.length,
-          checked_in: tickets.filter((t) => Boolean(t.checked_in || t.used_at || t.status === 'used')).length,
-          gmv_cents: paidOrders.reduce((sum, o) => sum + o.total_cents, 0),
+        kpis: {
+          gross_volume_cents: gross,
+          platform_fees_cents: fees,
+          organizer_reserves_cents: reserves,
+          paid_orders: paid.length,
+          held_orders: all.filter((o) => o.status === 'held').length,
+          refunded_orders: all.filter((o) => o.status === 'refunded').length,
+          merchants: merchants || 0,
+          approved_merchants: approved || 0,
+          live_events: liveEvents || 0,
+          open_inquiries: openInquiries || 0,
+          tickets_issued: ticketsIssued || 0,
+          tickets_checked_in: checkedIn || 0,
         },
-        organizations: orgs,
-        events,
-        orders: normalizedOrders,
-        logs,
+        recent_orders: all.slice(0, 12),
       });
     }
 
-    // ── SEND EMAIL ─────────────────────────────────────────────
-    if (action === 'send-email' && req.method === 'POST') {
-      const { to, fromEmail, subject, message } = req.body || {};
-      if (!to || !subject || !message) return res.status(400).json({ error: 'Missing to, subject, or message' });
-      if (!process.env.RESEND_API_KEY) return res.status(500).json({ error: 'RESEND_API_KEY is not configured in Vercel' });
-
-      const resend = new Resend(process.env.RESEND_API_KEY);
-      const { data, error } = await resend.emails.send({
-        from: fromEmail || 'ENTRA <admin@entra.sbs>',
-        to,
-        subject,
-        html: `<div style="font-family:sans-serif;white-space:pre-line;">${message}</div>`,
-      });
-      if (error) return res.status(500).json({ error: error.message || 'Send failed' });
-
-      await logAdminAction(supabase, admin.email, 'send_email', 'email', to, { subject, resend_id: data?.id || null });
-      return ok(res, { sent: true, id: data?.id || null });
+    // ---------------- inquiries inbox ----------------
+    if (req.method === 'GET' && action === 'inquiries') {
+      let query = supabase.from('inquiries').select('*').order('created_at', { ascending: false }).limit(200);
+      const type = req.query.type;
+      const status = req.query.status;
+      if (type && type !== 'all') query = query.eq('inquiry_type', type);
+      if (status && status !== 'all') query = query.eq('status', status);
+      const { data } = await query;
+      return ok(res, { inquiries: data || [] });
     }
 
-    // ── REFUND ORDER ───────────────────────────────────────────
-    if (action === 'refund-order' && req.method === 'POST') {
-      const { order_id } = req.body || {};
-      if (!order_id) return res.status(400).json({ error: 'Missing order_id' });
-
-      const { data: order, error: ordErr } = await supabase
-        .from('orders')
-        .select('*, events(org_id)')
-        .eq('id', order_id)
-        .single();
-
-      if (ordErr || !order) return res.status(404).json({ error: 'Order not found' });
-      if (order.status === 'refunded') return res.status(400).json({ error: 'Order already refunded' });
-
-      let connectedAccountId = null;
-      const orgId = order.org_id || order.events?.org_id;
-      if (orgId) {
-        const { data: org } = await supabase.from('organizations').select('stripe_account_id').eq('id', orgId).maybeSingle();
-        connectedAccountId = org?.stripe_account_id || null;
+    if (req.method === 'POST' && action === 'update-inquiry') {
+      const body = await readJson(req);
+      if (!['new', 'contacted', 'closed'].includes(body.status)) {
+        return err(res, 400, 'bad_status', 'Unknown inquiry status.');
       }
+      const { data, error } = await supabase
+        .from('inquiries').update({ status: body.status }).eq('id', String(body.id || '')).select('*').limit(1);
+      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Inquiry not found.');
+      await logAdminAction(supabase, adminEmail, 'update_inquiry', 'inquiry', body.id, { status: body.status });
+      return ok(res, { inquiry: data[0] });
+    }
 
-      let stripeRefundId = null;
-      const pi = order.stripe_payment_intent_id || order.payment_intent_id;
-      if (pi && process.env.STRIPE_SECRET_KEY) {
-        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-        try {
-          const refund = await stripe.refunds.create({ payment_intent: pi });
-          stripeRefundId = refund.id;
-        } catch (err) {
-          if (err.code === 'resource_missing' && connectedAccountId) {
-            const refund = await stripe.refunds.create({ payment_intent: pi }, { stripeAccount: connectedAccountId });
-            stripeRefundId = refund.id;
-          } else {
-            throw err;
+    // ---------------- reply by email ----------------
+    if (req.method === 'POST' && action === 'send-email') {
+      const body = await readJson(req);
+      const to = String(body.to || '').trim();
+      const subject = String(body.subject || '').slice(0, 200);
+      const message = String(body.message || '').slice(0, 20000);
+      if (!to || !subject || !message) return err(res, 400, 'bad_request', 'To, subject and message are required.');
+
+      const resend = resendClient();
+      const EMAIL_FROM = process.env.EMAIL_FROM;
+      if (!resend || !EMAIL_FROM) return err(res, 500, 'email_unconfigured', 'RESEND_API_KEY / EMAIL_FROM missing.');
+      await resend.emails.send({ from: EMAIL_FROM, to, subject, text: message });
+      await logAdminAction(supabase, adminEmail, 'send_email', 'email', to, { subject });
+      return ok(res, { sent: true });
+    }
+
+    // ---------------- organizations directory (Merchants tab) ----------------
+    if (req.method === 'GET' && action === 'organizations') {
+      const { data: orgs } = await supabase
+        .from('organizations').select('*').order('created_at', { ascending: false }).limit(200);
+      let emailById = {};
+      try {
+        const { data: users } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        emailById = Object.fromEntries(((users && users.users) || []).map((u) => [u.id, u.email]));
+      } catch (e) { /* auth admin list unavailable */ }
+      return ok(res, {
+        organizations: (orgs || []).map((o) => ({ ...o, owner_email: emailById[o.owner_user_id] || null })),
+      });
+    }
+
+    // ---------------- events directory (Events tab) ----------------
+    if (req.method === 'GET' && action === 'events') {
+      const { data: events } = await supabase
+        .from('events').select('*, organizations (name)').order('created_at', { ascending: false }).limit(300);
+      return ok(res, { events: events || [] });
+    }
+
+    // ---------------- audit log ----------------
+    if (req.method === 'GET' && action === 'logs') {
+      const { data: logs } = await supabase
+        .from('admin_logs').select('*').order('created_at', { ascending: false }).limit(200);
+      return ok(res, { logs: logs || [] });
+    }
+
+    // ---------------- orders directory (Orders tab) ----------------
+    if (req.method === 'GET' && action === 'orders') {
+      let query = supabase
+        .from('orders')
+        .select('id, status, buyer_email, buyer_ip, subtotal_cents, fee_cents, total_cents, stripe_payment_intent_id, created_at, events (title, slug, tiers, combos)')
+        .order('created_at', { ascending: false })
+        .limit(300);
+      if (req.query.status && req.query.status !== 'all') query = query.eq('status', req.query.status);
+      const { data: orders } = await query;
+      return ok(res, { orders: orders || [] });
+    }
+
+    // ---------------- order tickets ----------------
+    if (req.method === 'GET' && action === 'order-tickets') {
+      const orderId = String(req.query.order_id || '');
+      const { data: order } = await supabase
+        .from('orders').select('*, events (title)').eq('id', orderId).limit(1);
+      if (!order || !order[0]) return err(res, 404, 'not_found', 'Order not found.');
+      const { data: tickets } = await supabase
+        .from('tickets').select('id, tier_id, seat_label, qr_hash, status, checked_in, used_at')
+        .eq('order_id', orderId).order('created_at');
+      return ok(res, { order: order[0], tickets: tickets || [] });
+    }
+
+    // ---------------- refund ----------------
+    if (req.method === 'POST' && action === 'refund-order') {
+      const body = await readJson(req);
+      const orderId = String(body.order_id || '');
+      const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
+      const order = found && found[0];
+      if (!order) return err(res, 404, 'not_found', 'Order not found.');
+      if (order.status === 'refunded') return err(res, 400, 'already_refunded', 'Order already refunded.');
+
+      const stripe = stripeClient();
+      let refund = null;
+      if (order.stripe_payment_intent_id) {
+        refund = await stripe.refunds.create({
+          payment_intent: order.stripe_payment_intent_id,
+          metadata: { order_id: orderId, by: adminEmail },
+        });
+      }
+      await supabase.from('orders').update({ status: 'refunded' }).eq('id', orderId);
+      await supabase.from('tickets').update({ status: 'void' }).eq('order_id', orderId);
+      await logAdminAction(supabase, adminEmail, 'refund_order', 'order', orderId, {
+        refund_id: refund ? refund.id : null,
+        amount_cents: order.total_cents,
+      });
+      return ok(res, { refunded: true, refund_id: refund ? refund.id : null });
+    }
+
+    // ---------------- resend ticket email ----------------
+    if (req.method === 'POST' && action === 'resend-ticket') {
+      const body = await readJson(req);
+      const orderId = String(body.order_id || '');
+      const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
+      const order = found && found[0];
+      if (!order || order.status !== 'paid') return err(res, 404, 'not_found', 'Paid order not found.');
+
+      const { data: ev } = await supabase.from('events').select('*').eq('id', order.event_id).limit(1);
+      const event = (ev && ev[0]) || {};
+      const { data: tks } = await supabase.from('tickets').select('*').eq('order_id', orderId).order('created_at');
+      const skus = [...(event.tiers || []), ...(event.combos || [])];
+      const tickets = (tks || []).map((t) => ({
+        ...t,
+        tier_name: (skus.find((s) => s.id === t.tier_id) || {}).name || 'Admission',
+        code: String(t.qr_hash).slice(0, 8).toUpperCase(),
+      }));
+
+      const resend = resendClient();
+      const EMAIL_FROM = process.env.EMAIL_FROM;
+      if (!resend || !EMAIL_FROM) return err(res, 500, 'email_unconfigured', 'RESEND_API_KEY / EMAIL_FROM missing.');
+      await resend.emails.send({
+        from: EMAIL_FROM,
+        to: order.buyer_email,
+        subject: `Your tickets — ${event.title || 'ENTRA event'}`,
+        html: ticketEmail({ order, event, tickets, appUrl: APP_URL }),
+        attachments: await qrAttachments(tickets),
+      });
+      await logAdminAction(supabase, adminEmail, 'resend_ticket', 'order', orderId, { to: order.buyer_email });
+      return ok(res, { sent: true });
+    }
+
+    // ---------------- event moderation ----------------
+    if (req.method === 'POST' && action === 'toggle-event') {
+      const body = await readJson(req);
+      const status = String(body.status || '');
+      if (!['draft', 'pending_review', 'live', 'paused', 'hidden'].includes(status)) {
+        return err(res, 400, 'bad_status', 'Unknown status.');
+      }
+      const { data, error } = await supabase
+        .from('events').update({ status }).eq('id', String(body.event_id || '')).select('id, title, status').limit(1);
+      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Event not found.');
+      await logAdminAction(supabase, adminEmail, 'toggle_event', 'event', body.event_id, { to: status });
+      return ok(res, { event: data[0] });
+    }
+
+    // ---------------- organization control ----------------
+    if (req.method === 'POST' && action === 'update-org') {
+      const body = await readJson(req);
+      const patch = {};
+      if (body.fee_bps !== undefined) {
+        const bps = Math.round(Number(body.fee_bps));
+        if (!Number.isInteger(bps) || bps < 0 || bps > 2000) return err(res, 400, 'bad_fee', 'Fee must be 0-2000 bps.');
+        patch.fee_bps = bps;
+      }
+      if (body.approval_status !== undefined) {
+        if (!['pending', 'approved', 'suspended'].includes(body.approval_status)) {
+          return err(res, 400, 'bad_status', 'Unknown approval status.');
+        }
+        patch.approval_status = body.approval_status;
+      }
+      if (body.is_suspended !== undefined) patch.is_suspended = !!body.is_suspended;
+      if (body.identity_status !== undefined) {
+        if (!['unverified', 'processing', 'verified', 'requires_input'].includes(body.identity_status)) {
+          return err(res, 400, 'bad_status', 'Unknown identity status.');
+        }
+        patch.identity_status = body.identity_status;
+      }
+      if (!Object.keys(patch).length) return err(res, 400, 'nothing_to_update', 'No changes provided.');
+
+      const { data, error } = await supabase
+        .from('organizations').update(patch).eq('id', String(body.org_id || '')).select('*').limit(1);
+      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Organization not found.');
+      await logAdminAction(supabase, adminEmail, 'update_org', 'organization', body.org_id, patch);
+      return ok(res, { org: data[0] });
+    }
+
+    // ---------------- Stripe status sync ----------------
+    if (req.method === 'POST' && action === 'stripe-status') {
+      const body = await readJson(req);
+      const { data: found } = await supabase.from('organizations').select('*').eq('id', String(body.org_id || '')).limit(1);
+      const org = found && found[0];
+      if (!org) return err(res, 404, 'not_found', 'Organization not found.');
+      if (!org.stripe_account_id) return ok(res, { org, synced: false, note: 'No Stripe account yet.' });
+
+      const stripe = stripeClient();
+      const account = await stripe.accounts.retrieve(org.stripe_account_id);
+      const patch = {
+        stripe_charges_enabled: !!account.charges_enabled,
+        stripe_payouts_enabled: !!account.payouts_enabled,
+      };
+      const { data: updated } = await supabase.from('organizations').update(patch).eq('id', org.id).select('*').limit(1);
+      await logAdminAction(supabase, adminEmail, 'stripe_status', 'organization', org.id, patch);
+      return ok(res, { org: updated[0], synced: true });
+    }
+
+    // ---------------- approve merchant ----------------
+    if (req.method === 'POST' && action === 'approve-merchant') {
+      const body = await readJson(req);
+      const { data, error } = await supabase
+        .from('organizations')
+        .update({ approval_status: 'approved', is_suspended: false })
+        .eq('id', String(body.org_id || ''))
+        .select('*')
+        .limit(1);
+      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Organization not found.');
+      await logAdminAction(supabase, adminEmail, 'approve_merchant', 'organization', body.org_id, {});
+
+      try {
+        const { data: owner } = await supabase
+          .from('organizations').select('owner_user_id').eq('id', body.org_id).limit(1);
+        if (owner && owner[0] && owner[0].owner_user_id) {
+          const { data: users } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+          const u = (users && users.users || []).find((x) => x.id === owner[0].owner_user_id);
+          const resend = resendClient();
+          const EMAIL_FROM = process.env.EMAIL_FROM;
+          if (u && resend && EMAIL_FROM) {
+            await resend.emails.send({
+              from: EMAIL_FROM,
+              to: u.email,
+              subject: 'Your ENTRA organizer account is approved',
+              html: merchantApprovedEmail({ org: data[0], appUrl: APP_URL }),
+            });
           }
         }
+      } catch (e) {
+        console.error('[entra] approve email failed:', e.message);
       }
-
-      await supabase.from('orders').update({ status: 'refunded' }).eq('id', order_id);
-      await supabase.from('tickets').update({ status: 'void' }).eq('order_id', order_id);
-      await logAdminAction(supabase, admin.email, 'refund_order', 'order', order_id, { stripe_refund_id: stripeRefundId });
-
-      return ok(res, { refunded: true, stripe_refund_id: stripeRefundId });
+      return ok(res, { org: data[0] });
     }
 
-    // ── TOGGLE EVENT ───────────────────────────────────────────
-    if (action === 'toggle-event' && req.method === 'POST') {
-      const { event_id, status } = req.body || {};
-      if (!event_id || !['live', 'paused', 'hidden'].includes(status)) {
-        return res.status(400).json({ error: 'Invalid event_id or status' });
-      }
-      const { data, error } = await supabase.from('events').update({ status }).eq('id', event_id).select('*').single();
-      if (error) return res.status(500).json({ error: error.message });
-      await logAdminAction(supabase, admin.email, 'toggle_event', 'event', event_id, { status });
-      return ok(res, { updated: true, event: data });
-    }
-
-    // ── UPDATE ORG ─────────────────────────────────────────────
-    if (action === 'update-org' && req.method === 'POST') {
-      const { org_id, is_suspended, fee_bps } = req.body || {};
-      if (!org_id) return res.status(400).json({ error: 'Missing org_id' });
-      const patch = {};
-      if (typeof is_suspended === 'boolean') patch.is_suspended = is_suspended;
-      if (typeof fee_bps === 'number' && fee_bps >= 0 && fee_bps <= 3000) patch.fee_bps = Math.round(fee_bps);
-      if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to update' });
-
-      const { data, error } = await supabase.from('organizations').update(patch).eq('id', org_id).select('*').single();
-      if (error) return res.status(500).json({ error: error.message });
-      await logAdminAction(supabase, admin.email, 'update_org', 'organization', org_id, patch);
-      return ok(res, { updated: true, organization: data });
-    }
-
-    // ── STRIPE STATUS ──────────────────────────────────────────
-    if (action === 'stripe-status' && req.method === 'GET') {
-      const accountId = String(req.query.account_id || '').trim();
-      if (!accountId) return res.status(400).json({ error: 'Missing account_id' });
-      if (!process.env.STRIPE_SECRET_KEY) return res.status(500).json({ error: 'STRIPE_SECRET_KEY not set' });
-
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-      const acct = await stripe.accounts.retrieve(accountId);
-      return ok(res, {
-        id: acct.id,
-        charges_enabled: Boolean(acct.charges_enabled),
-        payouts_enabled: Boolean(acct.payouts_enabled),
-        details_submitted: Boolean(acct.details_submitted),
-        requirements_due: acct.requirements?.currently_due || [],
-      });
-    }
-
-    // ── ORDER TICKETS (GET list / POST toggle check-in) ───────
-    if (action === 'order-tickets') {
-      if (req.method === 'GET') {
-        const orderId = String(req.query.order_id || '').trim();
-        if (!orderId) return res.status(400).json({ error: 'Missing order_id' });
-        const { data, error } = await supabase.from('tickets').select('*').eq('order_id', orderId);
-        if (error) return res.status(500).json({ error: error.message });
-        return ok(res, { tickets: data || [] });
-      }
-      if (req.method === 'POST') {
-        const { ticket_id, checked_in } = req.body || {};
-        if (!ticket_id) return res.status(400).json({ error: 'Missing ticket_id' });
-        const patch = checked_in
-          ? { checked_in: true, status: 'used', used_at: new Date().toISOString() }
-          : { checked_in: false, status: 'valid', used_at: null };
-        let { data, error } = await supabase.from('tickets').update(patch).eq('id', ticket_id).select('*').single();
-        if (error) {
-          ({ data, error } = await supabase.from('tickets').update({ status: checked_in ? 'used' : 'valid' }).eq('id', ticket_id).select('*').single());
-        }
-        if (error) return res.status(500).json({ error: error.message });
-        await logAdminAction(supabase, admin.email, checked_in ? 'manual_checkin' : 'reset_checkin', 'ticket', ticket_id, { checked_in: Boolean(checked_in) });
-        return ok(res, { updated: true, ticket: data });
-      }
-    }
-
-    // ── RESEND TICKET ──────────────────────────────────────────
-    if (action === 'resend-ticket' && req.method === 'POST') {
-      const { order_id } = req.body || {};
-      if (!order_id) return res.status(400).json({ error: 'Missing order_id' });
-      if (!process.env.RESEND_API_KEY) return res.status(500).json({ error: 'RESEND_API_KEY is not configured in Vercel' });
-
-      const { data: order, error: ordErr } = await supabase.from('orders').select('*, events(title)').eq('id', order_id).single();
-      if (ordErr || !order) return res.status(404).json({ error: 'Order not found' });
-      const buyerEmail = order.buyer_email || order.email;
-      if (!buyerEmail) return res.status(400).json({ error: 'Order has no buyer email' });
-
-      const { data: tickets } = await supabase.from('tickets').select('*').eq('order_id', order_id);
-      const list = tickets || [];
-      const ticketUrl = `https://entra.sbs/ticket.html?order_id=${encodeURIComponent(order_id)}`;
-      const eventTitle = order.events?.title || 'Your ENTRA Event';
-
-      const resend = new Resend(process.env.RESEND_API_KEY);
-      const { data: sent, error: sendErr } = await resend.emails.send({
-        from: 'ENTRA Support <support@entra.sbs>',
-        to: buyerEmail,
-        subject: `Your tickets for ${eventTitle}`,
-        html: `
-          <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#07040F;color:#ffffff;border-radius:12px;">
-            <h2 style="margin:0 0 12px;color:#E8FF5A;">Your ENTRA Tickets</h2>
-            <p style="margin:0 0 16px;color:#B9B2F0;">Here is a fresh copy of your tickets for <strong>${eventTitle}</strong>.</p>
-            <p style="margin:0 0 20px;">Order ID: <code>${order_id}</code><br/>Tickets: <strong>${list.length}</strong></p>
-            <a href="${ticketUrl}" style="display:inline-block;padding:12px 20px;background:#E8FF5A;color:#07040F;font-weight:bold;text-decoration:none;border-radius:8px;">Open My Tickets</a>
-          </div>
-        `,
-      });
-      if (sendErr) return res.status(500).json({ error: sendErr.message || 'Resend failed' });
-      await logAdminAction(supabase, admin.email, 'resend_ticket', 'order', order_id, { to: buyerEmail, resend_id: sent?.id || null });
-      return ok(res, { sent: true, to: buyerEmail });
-    }
-
-    return res.status(400).json({ error: `Unknown action or method: ${action} (${req.method})` });
+    return err(res, 404, 'unknown_action', 'Unknown action.');
   } catch (e) {
-    return res.status(500).json({ error: e.message || 'Server error' });
+    console.error('[entra] admin error:', e.message);
+    return err(res, 500, 'server_error', 'Something went wrong. Please try again.');
   }
 };

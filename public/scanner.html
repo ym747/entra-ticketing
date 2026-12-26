@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gate scanner — ENTRA</title>
+  <meta name="description" content="ENTRA gate scanner — validate attendee QR passes in milliseconds with instant duplicate detection."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <div id="sroot" class="max-w-xl mx-auto px-5 py-8 min-h-[60vh]">
+    <div class="text-center text-lavender/70 pt-8">
+      <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
+      <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Opening scanner…</p>
+    </div>
+  </div>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav(null);
+
+  (async function () {
+    const root = document.getElementById('sroot');
+
+    // ---------- guard: merchant session ----------
+    const user = await ENTRA.getSessionUser();
+    if (!user) { location.href = '/merchant/login?next=/scanner'; return; }
+
+    let me;
+    try {
+      me = await ENTRA.api('merchant?action=me', { auth: true });
+    } catch (e) {
+      location.href = '/merchant/login?next=/scanner';
+      return;
+    }
+
+    const events = (me && me.events) || [];
+    if (!events.length) {
+      root.innerHTML =
+        '<div class="card p-10 text-center mt-6 fade-up">' +
+        '  <h1 class="text-[22px] font-bold text-white">No events in your workspace yet.</h1>' +
+        '  <p class="text-lavender text-[14px] mt-3">Create an event first — then scan attendee QR passes at the door with this page.</p>' +
+        '  <a href="/merchant/events/new" class="btn btn-volt mt-6">Create an event</a>' +
+        '</div>';
+      return;
+    }
+
+    // Live events first, then the rest by date (soonest first).
+    const sorted = events.slice().sort((a, b) => {
+      const ra = a.status === 'live' ? 0 : 1;
+      const rb = b.status === 'live' ? 0 : 1;
+      if (ra !== rb) return ra - rb;
+      const da = a.event_date ? new Date(a.event_date).getTime() : Infinity;
+      const db = b.event_date ? new Date(b.event_date).getTime() : Infinity;
+      return da - db;
+    });
+
+    root.innerHTML =
+      '<h1 class="text-[26px] font-bold text-white tracking-tight">Gate scanner</h1>' +
+      '<p class="text-[13px] text-lavender/70 mt-1">Signed in as ' + ENTRA.esc(user.email) + '</p>' +
+      '<div class="mt-6">' +
+      '  <label class="label" for="event-select">Event</label>' +
+      '  <select class="select" id="event-select">' +
+      sorted.map((e2) =>
+        '<option value="' + ENTRA.esc(e2.id) + '">' + ENTRA.esc(e2.title) + ' — ' + ENTRA.esc(e2.status || 'draft') + '</option>'
+      ).join('') +
+      '  </select>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-2 mt-4">' +
+      '  <span class="chip">Sold <span class="font-bold text-white ml-1" id="st-sold">0</span></span>' +
+      '  <span class="chip">Checked in <span class="font-bold text-white ml-1" id="st-checked">0</span></span>' +
+      '  <span class="chip">Total <span class="font-bold text-white ml-1" id="st-total">0</span></span>' +
+      '</div>' +
+      '<button class="btn btn-volt w-full mt-6" id="cam-btn" type="button">Start camera</button>' +
+      '<p class="text-[12.5px] text-lavender/60 mt-2 text-center">Point the camera at an attendee QR pass.</p>' +
+      '<div id="reader" class="w-full max-w-sm mx-auto mt-4 rounded-2xl overflow-hidden border border-white/10 bg-ink2 min-h-[80px]"></div>' +
+      '<div class="card p-5 mt-6">' +
+      '  <label class="label" for="manual-code">Manual check-in</label>' +
+      '  <form id="manual-form" class="flex gap-2" novalidate>' +
+      '    <input class="input" id="manual-code" autocomplete="off" placeholder="Paste or type ticket code / qr hash"/>' +
+      '    <button class="btn btn-volt shrink-0" id="manual-btn" type="submit">Check in</button>' +
+      '  </form>' +
+      '</div>' +
+      '<p class="text-[12.5px] text-lavender/60 mt-4 leading-relaxed">Each QR admits once. Duplicates are flagged instantly with the original scan time.</p>';
+
+    const sel = document.getElementById('event-select');
+    const stSold = document.getElementById('st-sold');
+    const stChecked = document.getElementById('st-checked');
+    const stTotal = document.getElementById('st-total');
+
+    // ---------- stats ----------
+    async function refreshStats() {
+      try {
+        const st = await ENTRA.api('scanner?action=stats&event_id=' + encodeURIComponent(sel.value), { auth: true });
+        stSold.textContent = st.sold;
+        stChecked.textContent = st.checked_in;
+        stTotal.textContent = st.total_tickets;
+      } catch (e) {
+        ENTRA.toast(e.message || 'Could not refresh stats.', 'signal');
+      }
+    }
+
+    sel.addEventListener('change', refreshStats);
+    refreshStats();
+    setInterval(refreshStats, 30000);
+
+    // ---------- result flash overlay ----------
+    let flashTimer = null;
+
+    function showFlash(kind, inner) {
+      let ov = document.getElementById('scan-overlay');
+      if (ov) ov.remove();
+      if (flashTimer) { clearTimeout(flashTimer); flashTimer = null; }
+      ov = document.createElement('div');
+      ov.id = 'scan-overlay';
+      ov.className = 'scan-flash ' + kind;
+      ov.innerHTML = inner;
+      document.body.appendChild(ov);
+      flashTimer = setTimeout(() => {
+        ov.remove();
+        flashTimer = null;
+      }, 2400);
+    }
+
+    // ---------- check-in ----------
+    async function handleCode(code) {
+      const qrHash = String(code || '').trim();
+      if (!qrHash) return;
+
+      let r;
+      try {
+        r = await ENTRA.api('scanner?action=checkin', {
+          method: 'POST',
+          body: { qr_hash: qrHash },
+          auth: true,
+        });
+      } catch (e) {
+        showFlash('invalid',
+          '<div class="text-4xl font-bold tracking-tight">NOT RECOGNIZED</div>' +
+          '<div class="text-[16px] mt-3 text-center max-w-sm mx-auto leading-relaxed">' + ENTRA.esc(e.message || 'Scanner error. Please retry.') + '</div>');
+        return;
+      }
+
+      const t = r.ticket || {};
+
+      if (r.result === 'VALID') {
+        if (navigator.vibrate) navigator.vibrate([40]);
+        showFlash('valid',
+          '<div class="text-7xl font-bold tracking-tight">VALID</div>' +
+          '<div class="text-2xl font-bold mt-2">' + ENTRA.esc(t.tier || 'Admission') + '</div>' +
+          (t.seat ? '<div class="text-xl font-semibold">' + ENTRA.esc(t.seat) + '</div>' : '') +
+          (t.buyer ? '<div class="text-sm opacity-70 mt-1">' + ENTRA.esc(t.buyer) + '</div>' : ''));
+      } else if (r.result === 'DUPLICATE') {
+        showFlash('duplicate',
+          '<div class="text-4xl font-bold tracking-tight">ALREADY SCANNED</div>' +
+          '<div class="text-2xl font-semibold mt-2">' + ENTRA.esc(t.tier || 'Admission') + '</div>' +
+          (t.seat ? '<div class="text-lg">' + ENTRA.esc(t.seat) + '</div>' : '') +
+          '<div class="text-sm opacity-80 mt-2">First scan: ' + ENTRA.fmtDateTime(t.used_at) + '</div>');
+      } else {
+        showFlash('invalid',
+          '<div class="text-4xl font-bold tracking-tight">NOT RECOGNIZED</div>' +
+          '<div class="text-[16px] mt-3 text-center max-w-sm mx-auto leading-relaxed">' + ENTRA.esc(r.reason || 'Code not recognized.') + '</div>');
+      }
+
+      refreshStats();
+    }
+
+    // ---------- camera ----------
+    const scanner = new Html5Qrcode('reader');
+    const camBtn = document.getElementById('cam-btn');
+    let running = false;
+    let lastHandled = 0;
+
+    async function onDecode(decodedText) {
+      const now = Date.now();
+      if (now - lastHandled < 2000) return;
+      lastHandled = now;
+      if (navigator.vibrate) navigator.vibrate(30);
+      await handleCode(decodedText);
+    }
+
+    camBtn.addEventListener('click', async () => {
+      if (running) {
+        camBtn.disabled = true;
+        try { await scanner.stop(); scanner.clear(); } catch (e) { /* already stopped */ }
+        running = false;
+        camBtn.disabled = false;
+        camBtn.className = 'btn btn-volt w-full mt-6';
+        camBtn.textContent = 'Start camera';
+        return;
+      }
+
+      camBtn.disabled = true;
+      camBtn.textContent = 'Starting…';
+      try {
+        await scanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 240 } },
+          onDecode,
+          () => {}
+        );
+        running = true;
+        camBtn.disabled = false;
+        camBtn.className = 'btn btn-signal w-full mt-6';
+        camBtn.textContent = 'Stop camera';
+      } catch (e) {
+        camBtn.disabled = false;
+        camBtn.className = 'btn btn-volt w-full mt-6';
+        camBtn.textContent = 'Start camera';
+        ENTRA.toast('Camera unavailable — check permissions or use manual entry below.', 'signal');
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (running) {
+        try { scanner.stop().catch(() => {}); } catch (e) { /* ignore */ }
+      }
+    });
+
+    // ---------- manual entry ----------
+    const manualForm = document.getElementById('manual-form');
+    const manualInput = document.getElementById('manual-code');
+    const manualBtn = document.getElementById('manual-btn');
+
+    manualForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = manualInput.value.trim();
+      if (!v) { ENTRA.toast('Paste or type a ticket code first.', 'signal'); return; }
+      manualBtn.disabled = true;
+      try {
+        await handleCode(v);
+      } finally {
+        manualBtn.disabled = false;
+        manualInput.value = '';
+        manualInput.focus();
+      }
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Event preview — ENTRA Merchants</title>
+  <meta name="description" content="Preview your ENTRA event sales page exactly as buyers will see it, then publish or submit it for review."/>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
+      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
+    }}};
+  </script>
+  <link rel="stylesheet" href="/assets/theme.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="/assets/config.js"></script>
+  <script src="/assets/entra.js"></script>
+</head>
+<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<div id="nav"></div>
+
+<main class="flex-1">
+  <div id="guard" class="py-24 text-center text-lavender/70">
+    <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
+    <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Loading preview…</p>
+  </div>
+
+  <div id="pv-error" class="hidden"></div>
+
+  <div id="pv-top" class="hidden sticky top-16 z-40 border-b border-volt/40 bg-volt/10 backdrop-blur-md px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <span class="text-[13.5px] font-semibold text-volt">Preview mode — this is exactly what buyers will see.</span>
+    <div class="flex flex-wrap items-center gap-2" id="pv-actions"></div>
+  </div>
+
+  <div id="pv-root"></div>
+</main>
+
+<div id="footer"></div>
+
+<script>
+  ENTRA.mountNav(null);
+
+  (function () {
+    const esc = ENTRA.esc;
+
+    function showError(title, sub, href, label) {
+      document.getElementById('guard').classList.add('hidden');
+      document.getElementById('pv-top').classList.add('hidden');
+      const host = document.getElementById('pv-error');
+      host.classList.remove('hidden');
+      host.innerHTML =
+        '<div class="max-w-xl mx-auto px-5 py-24 text-center">' +
+        '  <h1 class="text-[24px] font-bold text-white">' + esc(title) + '</h1>' +
+        '  <p class="text-lavender/80 mt-3 text-[14.5px] leading-relaxed">' + esc(sub) + '</p>' +
+        '  <a href="' + href + '" class="btn btn-volt mt-7">' + esc(label) + '</a>' +
+        '</div>';
+    }
+
+    function renderBanner(ev, me) {
+      document.getElementById('guard').classList.add('hidden');
+      document.getElementById('pv-top').classList.remove('hidden');
+      const approved = me.org && me.org.approval_status === 'approved';
+      let html = '<a class="btn btn-ghost btn-sm" href="/merchant/events/new?id=' + encodeURIComponent(ev.id) + '">Edit in builder</a>';
+      if (approved) {
+        html += '<button type="button" class="btn btn-volt btn-sm" id="pv-publish">' +
+          (ev.risk_tier === 2 ? 'Submit for review' : 'Publish') + '</button>';
+      } else {
+        html += '<span class="text-[12.5px] font-semibold text-signal">Publishing unlocks once ENTRA approves your organization.</span>';
+      }
+      document.getElementById('pv-actions').innerHTML = html;
+
+      const pub = document.getElementById('pv-publish');
+      if (!pub) return;
+      pub.addEventListener('click', async () => {
+        pub.disabled = true;
+        pub.textContent = 'Publishing\u2026';
+        try {
+          const r = await ENTRA.api('merchant?action=update-event', {
+            method: 'POST', auth: true, body: { id: ev.id, status: 'live' },
+          });
+          ENTRA.toast(r.notice || 'Event is live.', 'volt');
+          setTimeout(() => { location.href = '/merchant/dashboard'; }, 900);
+        } catch (e) {
+          ENTRA.toast(e.message || 'Could not publish this event.', 'signal');
+          pub.disabled = false;
+          pub.textContent = ev.risk_tier === 2 ? 'Submit for review' : 'Publish';
+        }
+      });
+    }
+
+    (async function init() {
+      const user = await ENTRA.getSessionUser();
+      if (!user) { location.href = '/merchant/login?next=/merchant/preview'; return; }
+      let me;
+      try {
+        me = await ENTRA.api('merchant?action=me', { auth: true });
+      } catch (e) {
+        location.href = '/merchant/login?next=/merchant/preview';
+        return;
+      }
+
+      const id = ENTRA.qs('id');
+      if (!id) {
+        showError('Nothing to preview', 'Open a preview from your dashboard or the event builder.',
+          '/merchant/dashboard', 'Back to dashboard');
+        return;
+      }
+
+      let rows = null;
+      try {
+        const res = await ENTRA.supa().from('events').select('*').eq('id', id);
+        rows = res.data;
+      } catch (e) { rows = null; }
+      const ev = rows && rows[0];
+      if (!ev) {
+        showError('Event not found in your workspace.', 'It may belong to another organizer, or it may have been removed.',
+          '/merchant/dashboard', 'Back to dashboard');
+        return;
+      }
+
+      document.title = (ev.title || 'Event preview') + ' \u2014 ENTRA Merchants';
+      renderBanner(ev, me);
+
+      const availability = []
+        .concat((ev.tiers || []).map((t) => ({
+          id: t.id,
+          name: t.name,
+          kind: 'tier',
+          price_cents: t.price_cents,
+          capacity: t.capacity,
+          sold_count: t.sold_count,
+          max_per_order: t.max_per_order || null,
+          available: Math.max(0, (t.capacity || 0) - (t.sold_count || 0) - (t.held_count || 0)),
+        })))
+        .concat((ev.combos || []).map((c) => ({
+          id: c.id,
+          name: c.name,
+          kind: 'combo',
+          description: c.description || '',
+          price_cents: c.price_cents,
+          capacity: c.capacity,
+          sold_count: c.sold_count,
+          available: Math.max(0, (c.capacity || 0) - (c.sold_count || 0)),
+        })));
+
+      ENTRA.renderEventDetail(
+        document.getElementById('pv-root'),
+        { event: Object.assign({}, ev, { fee_bps: me.org ? me.org.fee_bps : undefined }), availability },
+        { preview: true }
+      );
+    })();
+  })();
+</script>
+</body>
+</html>

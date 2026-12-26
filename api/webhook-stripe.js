@@ -1,219 +1,184 @@
-/**
- * ENTRA — POST/GET /api/webhook-stripe
- * Verifies the Stripe signature, then:
- *   checkout.session.completed → mark paid, mint signed QR tickets, write ledger
- *   checkout.session.expired   → release the 10-minute lock (restock)
- *   account.updated            → sync charges_enabled / payouts_enabled
- *   charge.refunded            → mark order refunded + refund ledger row
- *   payout.paid                → payout ledger row
- * All writes are idempotent (unique keys + status guards).
- */
+// ============================================================
+// ENTRA — api/webhook-stripe.js
+// The ONLY place tickets are minted. Raw-body signature
+// verification first; then:
+//   checkout.session.completed          -> fulfill + QR + email
+//   checkout.session.expired            -> release holds
+//   identity.verification_session.*     -> org identity status
+//   account.updated                     -> connect status sync
+//   charge.refunded                     -> mark refunded + void
+// ============================================================
 const crypto = require('crypto');
-const { rawBody, supabaseAdmin, stripeClient, signQr, ok, bad, boom } = require('../lib/server');
+const {
+  supabaseAdmin, stripeClient, ok, err, readRawBody, APP_URL,
+} = require('../lib/server');
+const { ticketEmail, qrAttachments } = require('../lib/email-templates');
 
 module.exports = async (req, res) => {
-  const sig = req.headers && req.headers['stripe-signature'];
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  let event;
+  const stripe = stripeClient();
+  const supabase = supabaseAdmin();
 
+  const sig = req.headers['stripe-signature'];
+  if (!sig) return err(res, 400, 'bad_signature', 'Missing Stripe signature.');
+
+  let event;
   try {
-    const body = await rawBody(req);
-    if (!sig || !secret) return bad(res, 'Missing signature or STRIPE_WEBHOOK_SECRET');
-    const stripe = stripeClient();
-    event = await new Promise((resolve, reject) => {
-      try {
-        resolve(stripe.webhooks.constructEvent(body, sig, secret));
-      } catch (e) { reject(e); }
-    });
+    const raw = await readRawBody(req);
+    event = stripe.webhooks.constructEvent(raw, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (e) {
-    console.error('[entra:webhook] signature verification failed:', e.message);
-    return bad(res, `Webhook signature verification failed: ${e.message}`);
+    console.error('[entra] webhook signature failure:', e.message);
+    return err(res, 400, 'bad_signature', 'Webhook signature verification failed.');
   }
 
   try {
-    const supabase = supabaseAdmin();
-    // Present on Connected account events (Direct Charges)
-    const connectOpts = event.account ? { stripeAccount: event.account } : undefined;
-
-    // Cheap housekeeping on every webhook delivery: sweep expired 10-min locks.
-    if (event.type !== 'checkout.session.completed') {
-      await supabase.rpc('expire_stale_orders').catch(() => {});
-    }
-
     switch (event.type) {
-
-      /* --------------------------------------------------- paid */
+      // ----------------------------------------
       case 'checkout.session.completed': {
         const session = event.data.object;
         const orderId = session.metadata && session.metadata.order_id;
+        if (!orderId) break;
 
-        let order = null;
-        if (orderId) {
-          ({ data: order } = await supabase.from('orders').select('*').eq('id', orderId).single());
-        }
-        if (!order && session.id) {
-          ({ data: order } = await supabase.from('orders').select('*').eq('stripe_session_id', session.id).maybeSingle());
-        }
-        if (!order) {
-          console.error('[entra:webhook] completed: no order for session', session.id);
-          return ok(res, { received: true, ignored: 'no_order' });
-        }
+        const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
+        const order = found && found[0];
+        if (!order) { console.error('[entra] webhook: unknown order', orderId); break; }
 
-        if (session.payment_status !== 'paid') return ok(res, { received: true, ignored: 'not_paid_yet' });
-
-        // Sync the email Stripe actually collected (guest checkout correction).
-        const emailFromStripe = session.customer_details && session.customer_details.email;
-        if (emailFromStripe && emailFromStripe.toLowerCase() !== String(order.buyer_email || '').toLowerCase()) {
-          await supabase.from('orders').update({ buyer_email: emailFromStripe.toLowerCase() }).eq('id', order.id);
-          order.buyer_email = emailFromStripe;
-        }
-
-        // Build one signed QR hash per ticket.
-        const tickets = [];
-        for (const item of order.items || []) {
-          for (let i = 0; i < item.qty; i++) {
-            const ticketPayload = `${crypto.randomUUID()}:${order.id}`;
-            tickets.push({ tier_id: item.tier_id, qr_hash: signQr(ticketPayload) });
+        // Build the ticket payloads (unique, unguessable QR hashes).
+        const ticketsPayload = [];
+        for (const line of order.items || []) {
+          for (let i = 0; i < line.qty; i++) {
+            ticketsPayload.push({
+              tier_id: line.tier_id,
+              seat_label: null,
+              qr_hash: crypto.randomBytes(24).toString('hex'),
+            });
           }
         }
 
-        const { data: result, error: rpcError } = await supabase.rpc('fulfill_order', {
-          p_order_id: order.id,
+        const { data: result, error } = await supabase.rpc('convert_holds_to_tickets', {
+          p_order_id: orderId,
           p_session_id: session.id,
-          p_payment_intent_id: session.payment_intent || '',
-          p_tickets: tickets,
+          p_payment_intent_id: session.payment_intent || null,
+          p_tickets: ticketsPayload,
         });
+        if (error) throw error;
 
-        // Auto-refund if 10-minute lock expired and stock was resold.
-        const requeueFailed = rpcError && /REQUEUE_FAILED/.test(rpcError.message || '');
-        if (result === 'insufficient_stock' || requeueFailed) {
-          const stripe = stripeClient();
-          const refund = await stripe.refunds.create(
-            {
+        if (result === 'insufficient_stock') {
+          // Lock expired AND stock is gone: refund the late payment in full.
+          console.warn('[entra] insufficient stock for paid order', orderId, '-> refunding');
+          if (session.payment_intent) {
+            await stripe.refunds.create({
               payment_intent: session.payment_intent,
-              metadata: { order_id: order.id, reason: 'stock_expired_auto_refund' },
-            },
-            connectOpts
-          );
-          await supabase.rpc('mark_order_refunded', { p_order_id: order.id });
-          const { data: ev } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
-          if (ev) {
-            await supabase.from('ledger_entries').upsert({
-              stripe_balance_txn_id: refund.id,
-              org_id: ev.org_id, type: 'refund', amount_sen: -(refund.amount),
-            }, { onConflict: 'stripe_balance_txn_id' });
+              reason: 'requested_by_customer',
+              metadata: { order_id: orderId, cause: 'stock_gone' },
+            });
           }
-          console.warn('[entra:webhook] auto-refunded order', order.id);
-          return ok(res, { received: true, auto_refunded: true });
+          await supabase.rpc('release_ticket_holds', { p_order_id: orderId, p_new_status: 'expired' });
+          await supabase.from('orders').update({ status: 'refunded' }).eq('id', orderId);
+          break;
         }
 
-        if (rpcError) throw new Error('fulfill_order failed: ' + rpcError.message);
+        if (result === 'fulfilled') {
+          // Ticket email (never fails the webhook; admin can resend).
+          try {
+            const { data: ev } = await supabase.from('events').select('*').eq('id', order.event_id).limit(1);
+            const { data: tks } = await supabase
+              .from('tickets').select('*').eq('order_id', orderId).order('created_at');
+            const eventRow = (ev && ev[0]) || {};
+            const skus = [...(eventRow.tiers || []), ...(eventRow.combos || [])];
+            const nameOf = (id) => {
+              const s = skus.find((x) => x.id === id);
+              return s ? s.name : 'Admission';
+            };
+            const tickets = (tks || []).map((t) => ({
+              ...t,
+              tier_name: nameOf(t.tier_id),
+              code: String(t.qr_hash).slice(0, 8).toUpperCase(),
+            }));
 
-        // Ledger (org balance view).
-        const faceSubtotal = (order.items || []).reduce((s, i) => s + i.unit_price_sen * i.qty, 0);
-
-        let platformFee = null;
-        try {
-          const stripe = stripeClient();
-          const pi = await stripe.paymentIntents.retrieve(
-            session.payment_intent,
-            { expand: ['latest_charge.balance_transaction'] },
-            connectOpts
-          );
-          platformFee = (pi.transfer_data && pi.transfer_data.amount) != null
-            ? pi.amount - pi.transfer_data.amount
-            : (pi.application_fee_amount != null ? pi.application_fee_amount : null);
-
-          const bt = pi.latest_charge && pi.latest_charge.balance_transaction;
-          if (bt && bt.id && typeof bt.fee === 'number') {
-            const { data: ev } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
-            if (ev) {
-              await supabase.from('ledger_entries').upsert({
-                stripe_balance_txn_id: bt.id, org_id: ev.org_id, type: 'stripe_fee', amount_sen: -bt.fee,
-              }, { onConflict: 'stripe_balance_txn_id' });
+            const { resendClient } = require('../lib/server');
+            const resend = resendClient();
+            const EMAIL_FROM = process.env.EMAIL_FROM;
+            if (resend && EMAIL_FROM) {
+              const { data: paidOrder } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
+              await resend.emails.send({
+                from: EMAIL_FROM,
+                to: order.buyer_email,
+                subject: `Your tickets — ${eventRow.title || 'ENTRA event'}`,
+                html: ticketEmail({
+                  order: paidOrder && paidOrder[0] ? paidOrder[0] : order,
+                  event: eventRow,
+                  tickets,
+                  appUrl: APP_URL,
+                }),
+                attachments: await qrAttachments(tickets),
+              });
             }
-          }
-        } catch (e) { console.warn('[entra:webhook] fee expand failed:', e.message); }
-
-        const { data: ev2 } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
-        if (ev2) {
-          await supabase.from('ledger_entries').upsert({
-            stripe_balance_txn_id: session.id, org_id: ev2.org_id, type: 'sale', amount_sen: faceSubtotal,
-          }, { onConflict: 'stripe_balance_txn_id' });
-
-          if (platformFee != null && platformFee > 0) {
-            await supabase.from('ledger_entries').upsert({
-              stripe_balance_txn_id: `${session.id}:fee`, org_id: ev2.org_id, type: 'platform_fee', amount_sen: -platformFee,
-            }, { onConflict: 'stripe_balance_txn_id' });
+          } catch (e) {
+            console.error('[entra] ticket email failed (non-fatal):', e.message);
           }
         }
-
-        return ok(res, { received: true, result });
+        break;
       }
 
-      /* --------------------------------------------------- session expired */
+      // ----------------------------------------
       case 'checkout.session.expired': {
         const session = event.data.object;
         const orderId = session.metadata && session.metadata.order_id;
-        if (orderId) await supabase.rpc('cancel_pending_order', { p_order_id: orderId });
-        return ok(res, { received: true });
+        if (orderId) {
+          await supabase.rpc('release_ticket_holds', { p_order_id: orderId, p_new_status: 'expired' });
+        }
+        break;
       }
 
-      /* --------------------------------------------------- connect account */
+      // ----------------------------------------
+      case 'identity.verification_session.verified':
+      case 'identity.verification_session.requires_input': {
+        const session = event.data.object;
+        const orgId = session.metadata && session.metadata.org_id;
+        const status = event.type.endsWith('.verified') ? 'verified' : 'requires_input';
+        if (orgId) {
+          await supabase.from('organizations')
+            .update({ identity_status: status })
+            .eq('id', orgId);
+        }
+        break;
+      }
+
+      // ----------------------------------------
       case 'account.updated': {
-        const acct = event.data.object;
+        const account = event.data.object;
         await supabase.from('organizations')
           .update({
-            charges_enabled: !!acct.charges_enabled,
-            payouts_enabled: !!acct.payouts_enabled,
+            stripe_charges_enabled: !!account.charges_enabled,
+            stripe_payouts_enabled: !!account.payouts_enabled,
           })
-          .eq('stripe_account_id', acct.id);
-        return ok(res, { received: true });
+          .eq('stripe_account_id', account.id);
+        break;
       }
 
-      /* --------------------------------------------------- refund */
+      // ----------------------------------------
       case 'charge.refunded': {
         const charge = event.data.object;
-        const refunds = charge.refunds && charge.refunds.data ? charge.refunds.data : [];
-        const latest = refunds[refunds.length - 1];
-        if (!latest) return ok(res, { received: true, ignored: 'no_refund_obj' });
-
-        const { data: order } = await supabase.from('orders')
-          .select('id, event_id, status')
-          .eq('stripe_payment_intent_id', charge.payment_intent)
-          .maybeSingle();
-
-        if (order) {
-          await supabase.rpc('mark_order_refunded', { p_order_id: order.id });
-          const { data: ev } = await supabase.from('events').select('org_id').eq('id', order.event_id).single();
-          if (ev) {
-            await supabase.from('ledger_entries').upsert({
-              stripe_balance_txn_id: latest.id, org_id: ev.org_id, type: 'refund', amount_sen: -latest.amount,
-            }, { onConflict: 'stripe_balance_txn_id' });
-          }
+        const pi = charge.payment_intent;
+        if (!pi) break;
+        const { data: found } = await supabase
+          .from('orders').select('id, status').eq('stripe_payment_intent_id', pi).limit(1);
+        const order = found && found[0];
+        if (order && order.status !== 'refunded') {
+          await supabase.from('orders').update({ status: 'refunded' }).eq('id', order.id);
+          await supabase.from('tickets').update({ status: 'void' }).eq('order_id', order.id);
         }
-        return ok(res, { received: true });
-      }
-
-      /* --------------------------------------------------- payout */
-      case 'payout.paid': {
-        const payout = event.data.object;
-        const acct = event.account;
-        const { data: org } = await supabase.from('organizations')
-          .select('id').eq('stripe_account_id', acct).maybeSingle();
-        if (org) {
-          await supabase.from('ledger_entries').upsert({
-            stripe_balance_txn_id: payout.id, org_id: org.id, type: 'payout', amount_sen: -payout.amount,
-          }, { onConflict: 'stripe_balance_txn_id' });
-        }
-        return ok(res, { received: true });
+        break;
       }
 
       default:
-        return ok(res, { received: true, unhandled: event.type });
+        break;
     }
+
+    return ok(res, { received: true });
   } catch (e) {
-    return boom(res, e);
+    console.error('[entra] webhook handler error:', event.type, e.message);
+    // 500 -> Stripe retries with backoff.
+    return err(res, 500, 'webhook_failed', 'Webhook handler error.');
   }
 };
-

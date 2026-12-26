@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 20 120 80" role="img" aria-label="ENTRA">
-  <rect width="120" height="80" y="20" fill="#07040F"/>
-  <path d="M14 20H69A9 9 0 0 0 87 20H106A14 14 0 0 1 120 34V86A14 14 0 0 1 106 100H87A9 9 0 0 0 69 100H14A14 14 0 0 1 0 86V34A14 14 0 0 1 14 20Z" fill="#FF4F5E"/>
-  <path d="M24 44L46 60L24 76" fill="none" stroke="#07040F" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M78 34V86" stroke="#07040F" stroke-width="4" stroke-dasharray="5 6" stroke-linecap="round"/>
-  <circle cx="100" cy="60" r="6" fill="#07040F"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#07040F"/>
+  <path d="M17 19h30a4 4 0 0 1 4 4v4.2a5.8 5.8 0 0 0 0 11.6V43a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4v-4.2a5.8 5.8 0 0 0 0-11.6V23a4 4 0 0 1 4-4z" fill="#FF4F5E"/>
+  <path d="M33 17v30" stroke="#07040F" stroke-width="2.4" stroke-dasharray="3.2 4.4" stroke-linecap="round"/>
+  <path d="M21 27.5l3.4 3.4 5.8-6.4M21 39.5l3.4 3.4 5.8-6.4" stroke="#07040F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 </svg>
