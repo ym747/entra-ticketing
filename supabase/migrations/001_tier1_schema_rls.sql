@@ -1,5 +1,5 @@
 -- ============================================================
--- ENTRA (entra.sbs) — 001_tier1_schema_rls.sql
+-- ENTRA (entra.sbs): 001_tier1_schema_rls.sql
 -- Tier-1 Ticketing SaaS: schema, atomic ticket holds,
 -- anti-scalper constraints, strict RLS, storage bucket.
 --
@@ -16,12 +16,12 @@
 
 -- ============================================================
 -- A. CORE TABLES
--- (gen_random_uuid() is core PostgreSQL since v13 — no
+-- (gen_random_uuid() is core PostgreSQL since v13: no
 -- extension required on Supabase or local test runs.)
 -- ============================================================
 
 -- ------------------------------------------------------------
--- organizations — one row per merchant (organizer)
+-- organizations: one row per merchant (organizer)
 -- ------------------------------------------------------------
 create table if not exists public.organizations (
   id                       uuid primary key default gen_random_uuid(),
@@ -53,7 +53,7 @@ create table if not exists public.organizations (
 );
 
 -- ------------------------------------------------------------
--- events — tier/combo inventory lives in jsonb arrays that are
+-- events: tier/combo inventory lives in jsonb arrays that are
 -- mutated ONLY by the RPCs below (single source of atomicity).
 -- ------------------------------------------------------------
 create table if not exists public.events (
@@ -82,7 +82,7 @@ create table if not exists public.events (
 );
 
 -- ------------------------------------------------------------
--- orders — one per checkout attempt; status 'held' carries the
+-- orders: one per checkout attempt; status 'held' carries the
 -- 10-minute inventory lock.
 -- ------------------------------------------------------------
 create table if not exists public.orders (
@@ -105,7 +105,7 @@ create table if not exists public.orders (
 );
 
 -- ------------------------------------------------------------
--- ticket_holds — atomic inventory lock (zero oversell).
+-- ticket_holds: atomic inventory lock (zero oversell).
 -- availability = tier.capacity - tier.sold_count - SUM(active holds)
 -- ------------------------------------------------------------
 create table if not exists public.ticket_holds (
@@ -123,7 +123,7 @@ create table if not exists public.ticket_holds (
 );
 
 -- ------------------------------------------------------------
--- tickets — minted ONLY by convert_holds_to_tickets (webhook)
+-- tickets: minted ONLY by convert_holds_to_tickets (webhook)
 -- ------------------------------------------------------------
 create table if not exists public.tickets (
   id          uuid primary key default gen_random_uuid(),
@@ -139,7 +139,7 @@ create table if not exists public.tickets (
 );
 
 -- ------------------------------------------------------------
--- inquiries — sales / support / partnership / waitlist / other
+-- inquiries: sales / support / partnership / waitlist / other
 -- ------------------------------------------------------------
 create table if not exists public.inquiries (
   id                        uuid primary key default gen_random_uuid(),
@@ -157,7 +157,7 @@ create table if not exists public.inquiries (
 );
 
 -- ------------------------------------------------------------
--- admin_logs — super admin audit trail (service role only)
+-- admin_logs: super admin audit trail (service role only)
 -- ------------------------------------------------------------
 create table if not exists public.admin_logs (
   id          uuid primary key default gen_random_uuid(),
@@ -301,7 +301,7 @@ $$;
 -- ============================================================
 
 -- ------------------------------------------------------------
--- create_ticket_hold — atomic reservation inside ONE transaction.
+-- create_ticket_hold: atomic reservation inside ONE transaction.
 -- Locks the event row FOR UPDATE (single serialization point),
 -- expires stale holds, runs the three anti-scalper checks,
 -- snapshots server-side prices, inserts order + holds.
@@ -500,7 +500,7 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- release_ticket_holds — free one order's inventory immediately
+-- release_ticket_holds: free one order's inventory immediately
 -- (buyer cancelled, or Stripe Checkout Session creation failed).
 -- Idempotent.
 -- ------------------------------------------------------------
@@ -546,7 +546,7 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- convert_holds_to_tickets — called by webhook-stripe.js after a
+-- convert_holds_to_tickets: called by webhook-stripe.js after a
 -- VERIFIED checkout.session.completed. Marks paid, mints the
 -- signed QR tickets, moves reserved -> sold. Edge cases:
 --   * already paid/refunded     -> 'already_processed' (idempotent)
@@ -634,7 +634,7 @@ end;
 $$;
 
 -- ------------------------------------------------------------
--- expire_stale_holds — sweep past-expiry holds and orders.
+-- expire_stale_holds: sweep past-expiry holds and orders.
 -- Pass an event id to sweep one event, or NULL to sweep all.
 -- Returns the number of events touched.
 -- ------------------------------------------------------------
@@ -683,7 +683,7 @@ $$;
 -- E. FUNCTION PERMISSIONS
 -- Default privileges grant EXECUTE to PUBLIC; tighten everything.
 -- Service role keeps access (API layer); anon/authenticated get
--- nothing — all inventory mutations flow through /api/*.
+-- nothing: all inventory mutations flow through /api/*.
 -- ============================================================
 revoke execute on function public._find_sku(jsonb, jsonb, text)                 from public, anon, authenticated;
 revoke execute on function public._recompute_held(uuid)                         from public, anon, authenticated;
@@ -837,7 +837,7 @@ grant update (checked_in, status, used_at) on public.tickets to authenticated;
 revoke update, delete on public.inquiries from anon, authenticated;
 
 -- ============================================================
--- H. STORAGE — public media bucket (banners + seatmaps)
+-- H. STORAGE: public media bucket (banners + seatmaps)
 -- Uploads happen only through /api/merchant.js (service role).
 -- ============================================================
 do $$
@@ -846,17 +846,8 @@ begin
   values ('entra-media', 'entra-media', true)
   on conflict (id) do nothing;
 exception
-  when undefined_table then null;  -- storage schema absent (local test env)
+  when undefined_table or insufficient_privilege then null;
 end $$;
 
-do $$
-begin
-  execute $ddl$
-    drop policy if exists "public_read_entra_media" on storage.objects;
-    create policy "public_read_entra_media" on storage.objects
-      for select to anon, authenticated
-      using (bucket_id = 'entra-media');
-  $ddl$;
-exception
-  when undefined_table then null;  -- storage schema absent (local test env)
-end $$;
+-- The bucket is public, so images open by their address. No policy is added,
+-- because a policy would also let strangers list every file.

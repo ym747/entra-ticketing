@@ -1,5 +1,5 @@
 -- ============================================================
--- ENTRA — 000_reset_legacy.sql  (OPTIONAL — run ONLY if you
+-- ENTRA: 000_reset_legacy.sql  (OPTIONAL: run ONLY if you
 -- previously ran the earlier draft schema: 01_schema.sql,
 -- 02_rls.sql, 03_functions.sql)
 --

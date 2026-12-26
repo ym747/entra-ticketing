@@ -1,131 +1,62 @@
 // ============================================================
-// ENTRA — api/scanner.js
-// Gate check-in endpoints (merchant session required):
-//   GET  ?action=stats&event_id=   sold / checked-in counters
-//   POST ?action=verify            dry-run: is this code valid?
-//   POST ?action=checkin           atomic one-time admission
-//
-// Every lookup verifies the ticket's event belongs to the
-// signed-in merchant's organization.
+// ENTRA: api/scanner.js  (organizer, manager or gate staff)
+//   GET  stats    live gate numbers + latest scans
+//   GET  list     what a phone keeps so it can check without a signal
+//   POST checkin  admit one ticket for ONE chosen event
+//   POST sync     scans that were made without a signal
 // ============================================================
-const { supabaseAdmin, ok, err, allowCors, readJson } = require('../lib/server');
+const { UUID_RE, ok, err, allowCors, supabaseAdmin, readJson, one, many, rpcFailure } = require('../lib/server');
 const { requireMerchant } = require('../lib/merchant-auth');
 
-async function loadTicket(supabase, orgId, qrHash) {
-  const { data } = await supabase
-    .from('tickets')
-    .select('id, order_id, event_id, tier_id, seat_label, qr_hash, status, checked_in, used_at, created_at, events!inner (id, title, org_id, tiers, combos)')
-    .eq('qr_hash', qrHash)
-    .limit(1);
-  const t = data && data[0];
-  if (!t) return { notFound: true };
-  if (!t.events || t.events.org_id !== orgId) return { notFound: true }; // not this merchant's event
-  return { ticket: t };
-}
-
-function skuName(t) {
-  const skus = [...(t.events.tiers || []), ...(t.events.combos || [])];
-  const s = skus.find((x) => x.id === t.tier_id);
-  return s ? s.name : 'Admission';
-}
-
-async function buyerEmail(supabase, orderId) {
-  const { data } = await supabase.from('orders').select('buyer_email').eq('id', orderId).limit(1);
-  return (data && data[0] && data[0].buyer_email) || null;
-}
+const PAGE = 5000; // tickets per answer. The phone asks again until it has them all.
 
 module.exports = async (req, res) => {
   if (allowCors(req, res)) return;
-  const supabase = supabaseAdmin();
-  const action = req.query.action;
-
+  const action = req.query.action, GET = req.method === 'GET', POST = req.method === 'POST';
   try {
-    const auth = await requireMerchant(req, res, supabase);
+    const supabase = supabaseAdmin();
+    const auth = await requireMerchant(req, res, supabase, ['manager', 'gate']);
     if (!auth) return;
-    const { org } = auth;
+    const body = POST ? await readJson(req) : {};
+    const eventId = String(req.query.event_id || body.event_id || '');
+    const event = UUID_RE.test(eventId) ? one(await supabase.from('events').select('id, title, org_id, tiers').eq('id', eventId)) : null;
+    if (!event || event.org_id !== auth.org.id) return err(res, 404, 'not_found', 'Choose an event first.');
 
-    // ---------------- stats ----------------
-    if (req.method === 'GET' && action === 'stats') {
-      const eventId = String(req.query.event_id || '');
-      const { data: ev } = await supabase.from('events').select('*').eq('id', eventId).limit(1);
-      const event = ev && ev[0];
-      if (!event || event.org_id !== org.id) return err(res, 404, 'not_found', 'Event not found.');
-
-      const sold = (event.tiers || []).reduce((s, t) => s + (t.sold_count || 0), 0)
-        + (event.combos || []).reduce((s, c) => s + (c.sold_count || 0), 0);
-      const { count: total } = await supabase
-        .from('tickets').select('id', { count: 'exact', head: true }).eq('event_id', event.id);
-      const { count: checkedIn } = await supabase
-        .from('tickets').select('id', { count: 'exact', head: true })
-        .eq('event_id', event.id).eq('checked_in', true);
-
-      return ok(res, {
-        event: { id: event.id, title: event.title },
-        sold, total_tickets: total || 0, checked_in: checkedIn || 0,
-      });
+    if (GET && action === 'stats') {
+      const count = async (q) => { const r = await q; if (r.error) throw r.error; return r.count || 0; };
+      const tickets = () => supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('event_id', event.id).neq('status', 'void');
+      const [total, inside, twice, scans] = await Promise.all([count(tickets()), count(tickets().eq('checked_in', true)),
+        count(supabase.from('scan_logs').select('id', { count: 'exact', head: true }).eq('event_id', event.id).eq('admitted', true).neq('result', 'VALID')),
+        supabase.from('scan_logs').select('result, scanned_at, offline, admitted, tickets (code, tier_name, seat_label)').eq('event_id', event.id).order('id', { ascending: false }).limit(12)]);
+      return ok(res, { total, checked_in: inside, let_in_twice: twice, recent: many(scans), types: event.tiers.map((t) => ({ id: t.id, name: t.name })) });
     }
 
-    // ---------------- verify (dry run) ----------------
-    if (req.method === 'POST' && action === 'verify') {
-      const body = await readJson(req);
-      const qrHash = String(body.qr_hash || '').trim();
-      const { notFound, ticket } = await loadTicket(supabase, org.id, qrHash);
-      if (notFound) return ok(res, { result: 'INVALID', reason: 'Code not recognized.' });
-      return ok(res, {
-        result: ticket.checked_in || ticket.status === 'used' ? 'DUPLICATE' : 'VALID',
-        ticket: {
-          event: ticket.events.title, tier: skuName(ticket), seat: ticket.seat_label,
-          status: ticket.status, checked_in: ticket.checked_in, used_at: ticket.used_at,
-        },
-      });
+    if (GET && action === 'list') {
+      const since = req.query.since ? new Date(req.query.since) : null, after = UUID_RE.test(req.query.after || '') ? req.query.after : null;
+      // Taken before the question, and a minute early, so no change can slip between two answers.
+      const at = new Date(Date.now() - 60e3).toISOString();
+      const { data, error } = await supabase.rpc('gate_list', { p_event_id: event.id, p_since: since && !Number.isNaN(+since) ? since.toISOString() : null, p_after: after, p_limit: PAGE });
+      if (error) throw error;
+      return ok(res, { at, tickets: data, more: data.length === PAGE });
     }
 
-    // ---------------- checkin (atomic, one admission per code) ----------------
-    if (req.method === 'POST' && action === 'checkin') {
-      const body = await readJson(req);
-      const qrHash = String(body.qr_hash || '').trim();
-      if (!qrHash) return err(res, 400, 'bad_code', 'Missing QR code.');
-
-      const { notFound, ticket } = await loadTicket(supabase, org.id, qrHash);
-      if (notFound) return ok(res, { result: 'INVALID', reason: 'Code not recognized for your events.' });
-
-      // Atomic claim: only a ticket still 'valid' + not checked in flips.
-      const { data: claimed } = await supabase
-        .from('tickets')
-        .update({ checked_in: true, status: 'used', used_at: new Date().toISOString() })
-        .eq('qr_hash', qrHash)
-        .eq('status', 'valid')
-        .eq('checked_in', false)
-        .select('id, used_at, seat_label, tier_id, order_id')
-        .limit(1);
-
-      if (claimed && claimed[0]) {
-        const t = claimed[0];
-        return ok(res, {
-          result: 'VALID',
-          ticket: {
-            event: ticket.events.title, tier: skuName(ticket), seat: t.seat_label,
-            used_at: t.used_at, buyer: await buyerEmail(supabase, t.order_id),
-          },
-        });
-      }
-
-      // Claim failed -> it was already used (or voided).
-      if (ticket.status === 'void' || (!ticket.checked_in && ticket.status === 'valid')) {
-        return ok(res, { result: 'INVALID', reason: 'This ticket was voided (refunded).' });
-      }
-      return ok(res, {
-        result: 'DUPLICATE',
-        ticket: {
-          event: ticket.events.title, tier: skuName(ticket), seat: ticket.seat_label,
-          used_at: ticket.used_at, buyer: await buyerEmail(supabase, ticket.order_id),
-        },
-      });
+    const scanId = (v) => (UUID_RE.test(String(v || '')) ? String(v) : null);
+    if (POST && action === 'checkin') {
+      const code = String(body.code || '').trim();
+      if (!code || code.length > 200) return err(res, 400, 'bad_code', 'Scan or type a ticket code.');
+      const types = Array.isArray(body.types) && body.types.length ? body.types.slice(0, 40).map((t) => String(t).slice(0, 64)) : null;
+      const { data, error } = await supabase.rpc('checkin_ticket', { p_event_id: event.id, p_org_id: auth.org.id, p_code: code, p_user: auth.user.id, p_tiers: types, p_scan: { id: scanId(body.id) } });
+      return error ? rpcFailure(res, error) : ok(res, data);
     }
-
+    if (POST && action === 'sync') {
+      const scans = (Array.isArray(body.scans) ? body.scans : []).slice(0, 200).map((s) => ({ id: scanId(s && s.id), code: String((s && s.code) || '').slice(0, 200), at: new Date((s && s.at) || '') }))
+        .filter((s) => s.id && s.code && !Number.isNaN(+s.at)).map((s) => ({ ...s, at: s.at.toISOString() }));
+      const { data, error } = await supabase.rpc('sync_scans', { p_event_id: event.id, p_org_id: auth.org.id, p_user: auth.user.id, p_scans: scans });
+      return error ? rpcFailure(res, error) : ok(res, data);
+    }
     return err(res, 404, 'unknown_action', 'Unknown action.');
   } catch (e) {
     console.error('[entra] scanner error:', e.message);
-    return err(res, 500, 'server_error', 'Scanner error. Please retry.');
+    return err(res, 500, 'server_error', 'Scanner error. Please try again.');
   }
 };

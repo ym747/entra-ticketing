@@ -2,276 +2,107 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>ENTRA — Ticketing infrastructure for live events</title>
-  <meta name="description" content="From 50-person workshops to 20,000-seat arenas, organizers use ENTRA to sell tiered tickets, bundle combos, validate QR entries in milliseconds, and settle revenue automatically."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ENTRA. Sell tickets. Fill the room.</title>
+  <meta name="description" content="Create your event, take payments and check guests in. No code needed. Ticketing for live events in Malaysia."/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="canonical" href="https://entra.sbs/"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ENTRA"/>
+  <meta property="og:title" content="ENTRA. Sell tickets. Fill the room."/>
+  <meta property="og:description" content="Create your event, take payments and check guests in. No code needed. Ticketing for live events in Malaysia."/>
+  <meta property="og:url" content="https://entra.sbs/"/>
+  <meta property="og:image" content="https://entra.sbs/assets/og.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
+  <script src="/assets/seats.js" defer></script>
+  <script src="/assets/event-page.js" defer></script>
+  <script src="/assets/flow.js" defer></script>
+  <script src="/assets/demo.js" defer></script>
+  <script src="/assets/pollen.js" defer></script>
+  <script src="/assets/pages/home.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="home">
 <div id="nav"></div>
-
-<main class="flex-1">
-
-  <!-- Status banner -->
-  <div class="bg-volt text-ink text-center text-[12px] font-bold tracking-[0.22em] uppercase py-2 px-4">
-    Under construction · Pre-launch roadmap
+<main id="main">
+<section id="hero" class="relative overflow-hidden" style="min-height:min(860px,calc(100svh - 64px));display:grid;align-items:center">
+  <canvas id="field" class="absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
+  <div class="wrap relative pt-14 pb-[46svh] md:py-24 pointer-events-none">
+    <h1 class="display">Sell tickets.<br/>Fill the room.</h1>
+    <p class="lead mt-7 max-w-[33ch] !text-[clamp(18px,2vw,22px)] !text-white/90">Create your event, take payments and check guests in. No code needed.</p>
+    <div class="flex flex-wrap gap-3 mt-9 pointer-events-auto w-max max-w-full">
+      <a class="btn btn-volt" href="/merchant/login?new=1">Start selling</a>
+      <a class="btn btn-ghost !bg-ink/70" href="/contact?type=sales">Contact sales</a>
+    </div>
   </div>
+</section>
 
-  <!-- Hero -->
-  <section class="hero-grid">
-    <div class="max-w-6xl mx-auto px-5 pt-20 pb-16 sm:pt-28 sm:pb-20">
-      <div class="chip mb-6">Southeast Asia · entra.sbs</div>
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-white text-balance fade-up" style="max-width:820px">
-        Ticketing infrastructure<br/>for <span class="text-volt">live events</span>.
-      </h1>
-      <p class="mt-6 text-[17px] sm:text-[19px] text-lavender leading-relaxed max-w-2xl fade-up">
-        From 50-person workshops to 20,000-seat arenas, organizers use ENTRA to sell tiered
-        tickets, bundle combos, validate QR entries in milliseconds, and settle revenue automatically.
-      </p>
-      <div class="mt-9 flex flex-wrap gap-4 fade-up">
-        <a href="#waitlist" class="btn btn-volt">Register interest</a>
-        <a href="/contact?type=sales" class="btn btn-ghost">Contact sales</a>
-      </div>
-    </div>
-  </section>
+<section class="wrap pt-24" id="try">
+  <h2 class="h2">Try it from both sides</h2>
+  <p class="lead mt-4 max-w-[56ch]">Buy a ticket as a guest, then run the event as its organizer. Press anything you like.</p>
+  <div id="demo" class="mt-10"></div>
+</section>
 
-  <!-- Auto-gliding roadmap billboard -->
-  <section class="max-w-6xl mx-auto px-5 py-14">
-    <div class="flex items-end justify-between mb-5">
-      <div>
-        <h2 class="text-[13px] tracking-[0.18em] uppercase text-lavender font-semibold">The roadmap</h2>
-        <p class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight mt-1">Where we're headed</p>
-      </div>
-      <div class="hidden sm:flex gap-2">
-        <button class="bb-arrow" id="bb-prev" aria-label="Previous milestone">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m15 18-6-6 6-6"/></svg>
-        </button>
-        <button class="bb-arrow" id="bb-next" aria-label="Next milestone">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
-        </button>
-      </div>
-    </div>
+<section class="wrap pt-32 grid lg:grid-cols-[1fr_1fr] gap-14 items-center overflow-x-clip pb-4">
+  <div class="lg:order-2"><h2 class="h2">PDF and QR, straight to your inbox</h2>
+    <p class="lead mt-5 max-w-[46ch]">Every ticket gets its own QR and its own ten-character code. No two are ever the same. If a phone screen is cracked, staff type the code instead.</p>
+    <p class="muted mt-5 max-w-[46ch]">Buyers get a receipt with it, and can ask for their tickets again at any time.</p></div>
+  <div class="grid place-items-center"><div id="hero-pass" class="w-full max-w-[350px]" style="transform:rotate(-3deg);max-width:min(350px,88%)"></div></div>
+</section>
 
-    <div class="bb-viewport" id="bb-viewport">
-      <div class="bb-track" id="bb-track">
-        <div class="bb-slide">
-          <div class="text-volt font-bold tracking-[0.14em] uppercase text-[13px]">November 1, 2026</div>
-          <h3 class="text-2xl sm:text-[34px] font-bold text-white mt-3 tracking-tight">Concept Formed</h3>
-          <p class="text-lavender text-[16px] sm:text-[18px] leading-relaxed mt-4 max-w-3xl">
-            "ENTRA was born to eliminate ticketing queues, fragmented spreadsheets, and clunky
-            legacy checkout flows across Southeast Asia."
-          </p>
-        </div>
-        <div class="bb-slide">
-          <div class="text-volt font-bold tracking-[0.14em] uppercase text-[13px]">January 2027</div>
-          <h3 class="text-2xl sm:text-[34px] font-bold text-white mt-3 tracking-tight">Pre-Launch &amp; Closed Pilot</h3>
-          <p class="text-lavender text-[16px] sm:text-[18px] leading-relaxed mt-4 max-w-3xl">
-            "Private beta onboarding for early-access organizers, combat sports promoters, and
-            festival producers. Powered by real-time ticket holds, anti-scalper caps, and
-            automated payouts."
-          </p>
-        </div>
-        <div class="bb-slide">
-          <div class="text-volt font-bold tracking-[0.14em] uppercase text-[13px]">April 2027</div>
-          <h3 class="text-2xl sm:text-[34px] font-bold text-white mt-3 tracking-tight">Full Public Launch</h3>
-          <p class="text-lavender text-[16px] sm:text-[18px] leading-relaxed mt-4 max-w-3xl">
-            "Open self-serve onboarding, interactive multi-industry seatmaps, combo bundle
-            engines, and real-time analytics dashboards."
-          </p>
-        </div>
-        <div class="bb-slide">
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="text-volt font-bold tracking-[0.14em] uppercase text-[13px]">Mid 2027</div>
-            <span class="badge badge-lav">Under construction</span>
-          </div>
-          <h3 class="text-2xl sm:text-[34px] font-bold text-white mt-3 tracking-tight">White-Label &amp; Enterprise</h3>
-          <p class="text-lavender text-[16px] sm:text-[18px] leading-relaxed mt-4 max-w-3xl">
-            "Custom domains, headless ticketing APIs, CRM webhooks, and dedicated event-day
-            engineering SLAs for tier-1 venues."
-          </p>
-        </div>
-      </div>
-    </div>
+<section class="wrap pt-32 grid lg:grid-cols-[1fr_1fr] gap-14 items-center">
+  <div><h2 class="h2">Your venue, drawn your way</h2>
+    <p class="lead mt-5 max-w-[46ch]">Upload your own map or start from a ready layout. Number the seats, and buyers pick the exact one. Leave an area without numbers for standing.</p>
+    <p class="muted mt-5 max-w-[46ch]">Press the west or east stand to choose a seat. Save a venue once and use it again for the next show.</p></div>
+  <div id="map-show"></div>
+</section>
 
-    <div class="flex items-center justify-center gap-2.5 mt-5" id="bb-dots"></div>
-  </section>
+<section class="wrap pt-32">
+  <h2 class="h2 max-w-[18ch]">The parts that go wrong on the night, handled</h2>
+  <dl class="grid md:grid-cols-2 gap-x-16 mt-10 mb-0">
+    <div class="py-7 border-t border-white/15"><dt class="h3">Every seat counted once</dt><dd class="muted m-0 mt-2">Two people can press the same seat in the same second. One gets it. The other is told before paying.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">No signal at the door</dt><dd class="muted m-0 mt-2">The scanner keeps the guest list on the phone. It carries on in a basement or a stadium, and catches up when the signal is back.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">One ticket, one entry</dt><dd class="muted m-0 mt-2">Scan with any phone. Copies, refunded tickets and tickets for another event are refused, and each door can take its own ticket types.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">Refunds that add up</dt><dd class="muted m-0 mt-2">One press sends the money back, cancels the ticket and returns the seat to sale. Cancel a whole event the same way.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">Every ringgit explained</dt><dd class="muted m-0 mt-2">A ledger shows what each buyer paid, what Stripe and ENTRA took, any refund or dispute, and the day it reached your bank.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">Watch it sell</dt><dd class="muted m-0 mt-2">See tickets sold by the hour, and when each type will sell out. Then ask your own questions, and save the report.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">Staff see only their job</dt><dd class="muted m-0 mt-2">Gate staff get a scanner and nothing else. Finance sees the money. Managers run the events. Only you can change the bank account.</dd></div>
+    <div class="py-7 border-t border-white/15"><dt class="h3">Paid straight into your own account</dt><dd class="muted m-0 mt-2">Buyers pay by card or online banking through Stripe, into your account and not ours. ENTRA never sees a card number, and every organizer signs in with a second lock.</dd></div>
+  </dl>
+</section>
 
-  <!-- Feature trio -->
-  <section class="max-w-6xl mx-auto px-5 py-14 grid md:grid-cols-3 gap-5">
-    <div class="card p-7">
-      <div class="text-volt text-[13px] font-bold tracking-[0.14em] uppercase mb-3">Atomic holds</div>
-      <h3 class="text-[19px] font-bold text-white">Zero oversell. Guaranteed.</h3>
-      <p class="text-lavender text-[14.5px] leading-relaxed mt-3">
-        Every checkout locks inventory in a single database transaction with a 10-minute hold —
-        no double-sold seats, even under thousands of concurrent buyers.
-      </p>
-    </div>
-    <div class="card p-7">
-      <div class="text-volt text-[13px] font-bold tracking-[0.14em] uppercase mb-3">Anti-scalper caps</div>
-      <h3 class="text-[19px] font-bold text-white">Fair tickets for real fans</h3>
-      <p class="text-lavender text-[14.5px] leading-relaxed mt-3">
-        Per-customer caps, per-order limits, and IP velocity checks run inside the reservation
-        itself — scalpers are stopped before payment, not after.
-      </p>
-    </div>
-    <div class="card p-7">
-      <div class="text-volt text-[13px] font-bold tracking-[0.14em] uppercase mb-3">Instant QR + settlement</div>
-      <h3 class="text-[19px] font-bold text-white">Millisecond gate validation</h3>
-      <p class="text-lavender text-[14.5px] leading-relaxed mt-3">
-        Signed QR passes are issued the moment payment clears and validated at the gate in
-        milliseconds. Organizer revenue settles automatically after each event.
-      </p>
-    </div>
-  </section>
+<section class="wrap pt-32" id="roadmap">
+  <h2 class="h2">What is ready, and what is next</h2>
+  <ol class="road list-none p-0 mt-12 mb-0 grid lg:grid-cols-4 gap-x-6 gap-y-9">
+    <li data-state="done"><div class="when">November 2026</div><h3 class="h3 mt-1">ENTRA begins</h3><p class="muted mt-2 mb-0">Built to end ticket queues, lost spreadsheets and slow checkouts.</p></li>
+    <li data-state="now"><div class="when">January 2027 <span class="badge badge-volt ml-2">In progress</span></div><h3 class="h3 mt-1">Closed pilot</h3><p class="muted mt-2 mb-0">First organizers sell with numbered seats, PDF tickets, offline scanning, a live ledger, reports and promo codes.</p></li>
+    <li data-state="next"><div class="when">April 2027 <span class="badge badge-lav ml-2">Coming soon</span></div><h3 class="h3 mt-1">Public launch</h3><p class="muted mt-2 mb-0">Any organizer in Malaysia can open an account and start selling.</p></li>
+    <li data-state="next"><div class="when">Mid 2027 <span class="badge badge-lav ml-2">Coming soon</span></div><h3 class="h3 mt-1">API, webhooks and white-label</h3><p class="muted mt-2 mb-0">Connect your own systems, or sell under your own brand and web address. <a class="link" href="/contact?type=sales&amp;topic=api">Register interest</a></p></li>
+  </ol>
+</section>
 
-  <!-- Waitlist -->
-  <section class="max-w-6xl mx-auto px-5 py-16" id="waitlist">
-    <div class="card glow-volt p-8 sm:p-12 max-w-3xl mx-auto">
-      <h2 class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight">Register interest</h2>
-      <p class="text-lavender mt-2 text-[15px] leading-relaxed">
-        Be first in line for the closed pilot. We onboard early-access organizers,
-        combat sports promoters, and festival producers first.
-      </p>
-      <form id="waitlist-form" class="grid sm:grid-cols-2 gap-4 mt-7" novalidate>
-        <div>
-          <label class="label" for="wl-name">Full name</label>
-          <input class="input" id="wl-name" required maxlength="120" placeholder="Aisyah Rahman"/>
-        </div>
-        <div>
-          <label class="label" for="wl-email">Work email</label>
-          <input class="input" id="wl-email" type="email" required placeholder="you@company.com"/>
-        </div>
-        <div class="sm:col-span-2">
-          <label class="label" for="wl-industry">Your industry</label>
-          <select class="select" id="wl-industry">
-            <option value="">Select an industry</option>
-          </select>
-        </div>
-        <input type="text" name="honeypot" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true"/>
-        <div class="sm:col-span-2">
-          <button type="submit" class="btn btn-volt w-full sm:w-auto" id="wl-submit">Join the waitlist</button>
-          <p class="text-[12.5px] text-lavender/60 mt-3">No spam. One email when your pilot slot opens.</p>
-        </div>
-      </form>
-      <div id="wl-done" class="hidden mt-6 p-4 rounded-xl border border-volt/40 bg-volt/10 text-volt font-semibold text-[14.5px]">
-        You're on the list. Watch your inbox — we'll be in touch when your pilot slot opens.
-      </div>
-    </div>
-  </section>
-
-  <!-- Organizer CTA band -->
-  <section class="max-w-6xl mx-auto px-5 pb-20">
-    <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-midnight to-ink2 p-8 sm:p-12 flex flex-wrap items-center justify-between gap-6">
-      <div>
-        <h2 class="text-[24px] sm:text-[30px] font-bold text-white tracking-tight">Selling tickets yourself?</h2>
-        <p class="text-lavender mt-2 text-[15px]">Launch on ENTRA in minutes. Pay only per ticket sold.</p>
-      </div>
-      <div class="flex gap-3">
-        <a href="/merchant/login" class="btn btn-volt">Start building</a>
-        <a href="/pricing" class="btn btn-ghost">See pricing</a>
-      </div>
-    </div>
-  </section>
+<section class="wrap pt-32" id="waitlist">
+  <div class="panel p-8 sm:p-14 grid lg:grid-cols-[1fr_1fr] gap-12">
+    <div><h2 class="h2">Join the pilot</h2><p class="lead mt-5 max-w-[38ch]">Tell us about your next event. We are opening accounts in small groups from January 2027.</p>
+      <p class="muted mt-6 mb-0">Want to look around first? <a class="link" href="/merchant/login?new=1">Create an account</a> and build your event as a draft today.</p></div>
+    <form id="wait" class="grid gap-4" novalidate>
+      <div><label class="label" for="w-name">Your name</label><input class="input" id="w-name" autocomplete="name" maxlength="120"/></div>
+      <div><label class="label" for="w-email">Email</label><input class="input" id="w-email" type="email" autocomplete="email" maxlength="160"/></div>
+      <div><label class="label" for="w-ind">What do you organize?</label><select class="select" id="w-ind"><option value="">Choose one</option></select></div>
+      <input type="text" name="company_site" id="w-hp" tabindex="-1" autocomplete="off" aria-hidden="true" class="sr-only"/>
+      <button class="btn btn-volt mt-1">Join the pilot</button>
+    </form>
+  </div>
+</section>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav(null);
-
-  // ---- Auto-gliding roadmap billboard ----
-  (function () {
-    const track = document.getElementById('bb-track');
-    const viewport = document.getElementById('bb-viewport');
-    const dotsRoot = document.getElementById('bb-dots');
-    const n = track.children.length;
-    let idx = 0, timer = null;
-
-    for (let i = 0; i < n; i++) {
-      const d = document.createElement('button');
-      d.className = 'bb-dot' + (i === 0 ? ' active' : '');
-      d.setAttribute('aria-label', 'Milestone ' + (i + 1));
-      d.addEventListener('click', () => { go(i); restart(); });
-      dotsRoot.appendChild(d);
-    }
-    const dots = Array.from(dotsRoot.children);
-
-    function go(i) {
-      idx = ((i % n) + n) % n;
-      track.style.transform = 'translateX(-' + (idx * 100) + '%)';
-      dots.forEach((d, j) => d.classList.toggle('active', j === idx));
-    }
-    function play() { stop(); timer = setInterval(() => go(idx + 1), 5000); }
-    function stop() { if (timer) { clearInterval(timer); timer = null; } }
-    function restart() { stop(); play(); }
-
-    document.getElementById('bb-prev').addEventListener('click', () => { go(idx - 1); restart(); });
-    document.getElementById('bb-next').addEventListener('click', () => { go(idx + 1); restart(); });
-    viewport.addEventListener('mouseenter', stop);
-    viewport.addEventListener('mouseleave', play);
-
-    let touchX = null;
-    viewport.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; stop(); }, { passive: true });
-    viewport.addEventListener('touchend', (e) => {
-      if (touchX === null) return;
-      const dx = e.changedTouches[0].clientX - touchX;
-      if (Math.abs(dx) > 44) go(dx < 0 ? idx + 1 : idx - 1);
-      touchX = null; play();
-    }, { passive: true });
-
-    play();
-  })();
-
-  // ---- Waitlist ----
-  (function () {
-    const sel = document.getElementById('wl-industry');
-    ENTRA.INDUSTRIES.forEach((i) => {
-      const o = document.createElement('option');
-      o.value = i; o.textContent = i;
-      sel.appendChild(o);
-    });
-
-    document.getElementById('waitlist-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('wl-name').value.trim();
-      const email = document.getElementById('wl-email').value.trim();
-      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-        ENTRA.toast('Please enter your name and a valid email.', 'signal');
-        return;
-      }
-      const btn = document.getElementById('wl-submit');
-      btn.disabled = true; btn.textContent = 'Joining…';
-      try {
-        await ENTRA.api('public?action=waitlist', {
-          method: 'POST',
-          body: {
-            full_name: name, email,
-            industry: sel.value || null,
-            honeypot: document.querySelector('[name=honeypot]').value,
-          },
-        });
-        document.getElementById('waitlist-form').classList.add('hidden');
-        document.getElementById('wl-done').classList.remove('hidden');
-      } catch (err) {
-        ENTRA.toast(err.message || 'Could not join the waitlist.', 'signal');
-        btn.disabled = false; btn.textContent = 'Join the waitlist';
-      }
-    });
-  })();
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

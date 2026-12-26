@@ -2,185 +2,38 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Solutions — ENTRA</title>
-  <meta name="description" content="Two ways to sell out your next event: a no-code storefront on entra.sbs available in pilot today, and a customizable white-label platform for Enterprise partners arriving Q2 2027."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Solutions. ENTRA</title>
+  <meta name="description" content="How organizers use ENTRA for concerts, combat sports, conferences, nightlife, theatre and workshops."/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="canonical" href="https://entra.sbs/solutions"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ENTRA"/>
+  <meta property="og:title" content="Solutions. ENTRA"/>
+  <meta property="og:description" content="How organizers use ENTRA for concerts, combat sports, conferences, nightlife, theatre and workshops."/>
+  <meta property="og:url" content="https://entra.sbs/solutions"/>
+  <meta property="og:image" content="https://entra.sbs/assets/og.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="solutions">
 <div id="nav"></div>
-
-<main class="flex-1">
-
-  <!-- Hero -->
-  <section class="hero-grid border-b border-white/10">
-    <div class="max-w-6xl mx-auto px-5 pt-20 pb-16 sm:pt-24">
-      <div class="chip mb-6">Solutions</div>
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-white text-balance fade-up" style="max-width:840px">
-        Two ways to <span class="text-volt">sell out</span> your next event.
-      </h1>
-      <p class="mt-6 text-[17px] sm:text-[19px] text-lavender leading-relaxed max-w-2xl fade-up">
-        Start with a no-code storefront today — or take the white-label path when your brand
-        demands its own rails.
-      </p>
-    </div>
-  </section>
-
-  <!-- Two products -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="grid lg:grid-cols-2 gap-5 items-stretch">
-
-      <!-- No-Code Storefront -->
-      <div class="card p-8 sm:p-10 flex flex-col">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-[22px] font-bold text-white tracking-tight">No-Code Storefront</h2>
-          <span class="badge badge-volt">Available in pilot</span>
-        </div>
-        <p class="mt-4 text-lavender text-[15px] leading-relaxed">
-          Launch in minutes, zero engineering required. Upload your banner, configure tiered passes
-          and combos, map seating zones, and publish a high-converting checkout page instantly on
-          entra.sbs.
-        </p>
-        <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13.5px] font-semibold text-[#EFEDFA]/85">
-          <span>Tiered passes</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Combo bundles</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Zone seatmaps</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Instant publish</span>
-        </div>
-        <div class="mt-auto pt-10">
-          <a href="/merchant/login" class="btn btn-volt w-full sm:w-auto">Start building</a>
-        </div>
-      </div>
-
-      <!-- White-Label -->
-      <div id="white-label" class="card p-8 sm:p-10 flex flex-col scroll-mt-24">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-[22px] font-bold text-white tracking-tight">Customizable White-Label</h2>
-          <span class="badge badge-lav">Under construction — Q2 2027</span>
-        </div>
-        <p class="mt-4 text-lavender text-[15px] leading-relaxed">
-          Your brand, our infrastructure. Custom domains, embedded checkout widgets, custom CSS
-          theming, and headless API/webhook control are currently under active construction for
-          Enterprise partners. Register interest to lock in founding-partner rates.
-        </p>
-        <div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13.5px] font-semibold text-[#EFEDFA]/85">
-          <span>Custom domains</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Embedded checkout</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Custom CSS theming</span>
-          <span class="text-volt" aria-hidden="true">·</span>
-          <span>Headless API &amp; webhooks</span>
-        </div>
-        <div class="mt-auto pt-10">
-          <a href="/#waitlist" class="btn btn-ghost w-full sm:w-auto">Register interest</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Industries -->
-  <section class="max-w-6xl mx-auto px-5 py-16 pb-24">
-    <div class="mb-8">
-      <div class="text-[13px] tracking-[0.18em] uppercase text-lavender font-semibold">Industries</div>
-      <h2 class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight mt-1">Built for every door count</h2>
-      <p class="text-lavender mt-3 text-[15px] leading-relaxed max-w-2xl">
-        From 40-seat workshops to festival main stages — every category gets the same atomic
-        inventory guarantees.
-      </p>
-    </div>
-
-    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Concerts%20%26%20Festivals">
-        <h3 class="text-[17px] font-bold text-white">Concerts &amp; Festivals</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Tiered pricing, combo bundles and hold-based on-sales built for demand spikes.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Combat%20Sports%20%26%20Athletics">
-        <h3 class="text-[17px] font-bold text-white">Combat Sports &amp; Athletics</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Anti-scalper caps and gate control from weigh-in to final bell.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Conferences%20%26%20Expos">
-        <h3 class="text-[17px] font-bold text-white">Conferences &amp; Expos</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Multi-day passes, category tracking and instant QR check-in.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Nightlife%20%26%20Clubs">
-        <h3 class="text-[17px] font-bold text-white">Nightlife &amp; Clubs</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Fast lanes, guest lists as tiers, door analytics in real time.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Theatre%20%26%20Performing%20Arts">
-        <h3 class="text-[17px] font-bold text-white">Theatre &amp; Performing Arts</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Zone seatmaps, reserved categories and elegant checkout.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-
-      <a class="card card-hover p-6 no-underline" href="/discover?category=Workshops%20%26%20Creator%20Events">
-        <h3 class="text-[17px] font-bold text-white">Workshops &amp; Creator Events</h3>
-        <p class="text-lavender text-[14px] leading-relaxed mt-2">
-          Small-capacity events with the same atomic inventory guarantees.
-        </p>
-        <span class="inline-flex items-center gap-1.5 text-volt text-[13px] font-semibold mt-5">
-          Browse events
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
-    </div>
-  </section>
+<main id="main">
+<section class="wrap pt-16"><h1 class="h1 max-w-[16ch]">One system for forty seats or four thousand</h1>
+  <p class="lead mt-5 max-w-[54ch]">The tools are the same. How you set them up depends on the kind of night you run.</p>
+  <dl class="mt-14 mb-0"><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Concerts and festivals</dt><dd class="muted m-0 max-w-[54ch]">Sell standing and seated zones on one map. Add an early-bird code, and a bundle for groups of four.</dd><a class="link small" href="/discover?category=Concerts%20%26%20Festivals">See events</a></div><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Combat sports and athletics</dt><dd class="muted m-0 max-w-[54ch]">Ringside to upper tier, each linked to its own price, with a scanner that works deep inside the stadium. These events get a quick check from us before they go live.</dd><a class="link small" href="/discover?category=Combat%20Sports%20%26%20Athletics">See events</a></div><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Conferences and expos</dt><dd class="muted m-0 max-w-[54ch]">One ticket type per day, or a full pass as a combo. Give each door its own staff sign-in.</dd><a class="link small" href="/discover?category=Conferences%20%26%20Expos">See events</a></div><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Nightlife and clubs</dt><dd class="muted m-0 max-w-[54ch]">Entry, tables and guest lists as separate tickets. See who is inside as the night goes on.</dd><a class="link small" href="/discover?category=Nightlife%20%26%20Clubs">See events</a></div><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Theatre and performing arts</dt><dd class="muted m-0 max-w-[54ch]">Stalls, circle and balcony drawn on your own plan, with every seat numbered. Save the venue and reuse it every season.</dd><a class="link small" href="/discover?category=Theatre%20%26%20Performing%20Arts">See events</a></div><div class="grid md:grid-cols-[1fr_1.6fr_auto] gap-x-10 gap-y-2 py-7 border-t border-white/15 items-baseline"><dt class="h3 !text-[22px]">Workshops and creator events</dt><dd class="muted m-0 max-w-[54ch]">A small room is where most people start. The Free plan has no monthly cost, so you pay only when a ticket sells.</dd><a class="link small" href="/discover?category=Workshops%20%26%20Creator%20Events">See events</a></div></dl></section>
+<section class="wrap pt-28" id="white-label" style="scroll-margin-top:90px"><div class="panel p-8 sm:p-14 grid lg:grid-cols-2 gap-12"><div><span class="badge badge-lav">Coming mid 2027</span><h2 class="h2 mt-4">Your brand, your web address</h2><p class="lead mt-5 max-w-[44ch]">White-label will let you sell from your own domain, with your own look, on the same safe checkout and gate system.</p></div>
+  <div class="content-end grid"><p class="muted mt-0">Planned for larger venues, leagues and promoters. Tell us what you need and we will build with you in mind.</p><div class="mt-5"><a class="btn btn-volt" href="/contact?type=sales&amp;topic=white-label">Register interest</a></div></div></div></section>
+<section class="wrap pt-28 flex flex-wrap items-center justify-between gap-7"><div><h2 class="h2">See it before you sign up</h2><p class="lead mt-3">Press through a sample event from both sides.</p></div><a class="btn btn-ghost" href="/demo">How it works</a></section>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav('solutions');
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

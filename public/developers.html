@@ -2,232 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Developers — ENTRA</title>
-  <meta name="description" content="An API-first ticketing core: action-based HTTP endpoints for events, checkout holds, merchant events, gate scanning and administration — with atomic PostgreSQL inventory transactions."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Developers. ENTRA</title>
+  <meta name="description" content="The ENTRA API, webhooks, white-label and documentation are coming in mid 2027. Register interest for early access."/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="canonical" href="https://entra.sbs/developers"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ENTRA"/>
+  <meta property="og:title" content="Developers. ENTRA"/>
+  <meta property="og:description" content="The ENTRA API, webhooks, white-label and documentation are coming in mid 2027. Register interest for early access."/>
+  <meta property="og:url" content="https://entra.sbs/developers"/>
+  <meta property="og:image" content="https://entra.sbs/assets/og.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="developers">
 <div id="nav"></div>
-
-<main class="flex-1">
-
-  <!-- Hero -->
-  <section class="hero-grid border-b border-white/10">
-    <div class="max-w-6xl mx-auto px-5 pt-20 pb-16 sm:pt-24">
-      <div class="chip mb-6">Developers · entra.sbs</div>
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-white text-balance fade-up" style="max-width:840px">
-        An <span class="text-volt">API-first</span> ticketing core.
-      </h1>
-      <p class="mt-6 text-[17px] sm:text-[19px] text-lavender leading-relaxed max-w-3xl fade-up">
-        ENTRA ships a compact, hardened HTTP surface today. Full self-serve API keys and webhooks
-        arrive with the 2027 public launch — register interest for early access.
-      </p>
-    </div>
-  </section>
-
-  <!-- Endpoints -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="mb-6">
-      <div class="text-[13px] tracking-[0.18em] uppercase text-lavender font-semibold">Reference</div>
-      <h2 class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight mt-1">HTTP surface</h2>
-      <p class="text-lavender mt-3 text-[15px] leading-relaxed max-w-2xl">
-        Every endpoint is action-based: the path selects the domain, and the
-        <code class="font-mono text-[13.5px] text-white/90">?action=</code> parameter selects the
-        operation. Responses are compact JSON envelopes.
-      </p>
-    </div>
-
-    <div class="card overflow-x-auto">
-      <table class="tbl min-w-[760px]">
-        <thead>
-          <tr>
-            <th class="w-[84px]">Method</th>
-            <th class="w-[190px]">Path</th>
-            <th>Actions</th>
-            <th class="w-[190px]">Auth</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">GET</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/public</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">events, event-detail</span></td>
-            <td><span class="text-[13px] text-lavender">Public</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/public</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">submit-inquiry, waitlist</span></td>
-            <td><span class="text-[13px] text-lavender">Public</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">GET</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/checkout</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">status</span></td>
-            <td><span class="text-[13px] text-lavender">Public</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/checkout</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">hold-tickets, create-session, release-hold</span></td>
-            <td><span class="text-[13px] text-lavender">Buyer session optional</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">GET</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/merchant</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">me</span></td>
-            <td><span class="text-[13px] text-lavender">Merchant session</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/merchant</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">create-event, update-event, upload-seatmap, create-connect-link, create-identity-session</span></td>
-            <td><span class="text-[13px] text-lavender">Merchant session</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">GET</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/scanner</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">stats</span></td>
-            <td><span class="text-[13px] text-lavender">Merchant session</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/scanner</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">verify, checkin</span></td>
-            <td><span class="text-[13px] text-lavender">Merchant session</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/webhook-stripe</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90 italic">(Stripe events)</span></td>
-            <td><span class="text-[13px] text-lavender">Stripe signature</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">GET</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/admin</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">overview, orders, inquiries, order-tickets, organizations, events, logs</span></td>
-            <td><span class="text-[13px] text-lavender">Super admin</span></td>
-          </tr>
-          <tr>
-            <td><span class="font-mono text-[12px] font-bold text-volt">POST</span></td>
-            <td><span class="font-mono text-[13px] text-white">/api/admin</span></td>
-            <td><span class="font-mono text-[12.5px] text-lavender/90">send-email, refund-order, resend-ticket, toggle-event, update-org, stripe-status, update-inquiry, approve-merchant</span></td>
-            <td><span class="text-[13px] text-lavender">Super admin</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- Webhooks -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="card p-7 sm:p-9">
-      <h2 class="text-[22px] font-bold text-white tracking-tight">Webhook events we handle</h2>
-      <p class="text-lavender mt-2 text-[14.5px] leading-relaxed max-w-2xl">
-        Inbound events from our payment processor arrive at a single signed endpoint and are
-        processed in order.
-      </p>
-      <div class="mt-4 border-t border-white/10">
-        <div class="grid sm:grid-cols-12 gap-1 sm:gap-4 py-4 border-b border-white/10">
-          <code class="sm:col-span-5 font-mono text-[13.5px] text-white break-all">checkout.session.completed</code>
-          <p class="sm:col-span-7 text-lavender text-[14px] leading-relaxed">
-            Tickets are minted <span class="text-white font-semibold">only</span> here, after
-            signature verification.
-          </p>
-        </div>
-        <div class="grid sm:grid-cols-12 gap-1 sm:gap-4 py-4 border-b border-white/10">
-          <code class="sm:col-span-5 font-mono text-[13.5px] text-white break-all">checkout.session.expired</code>
-          <p class="sm:col-span-7 text-lavender text-[14px] leading-relaxed">
-            Holds are released instantly and inventory returns to the pool.
-          </p>
-        </div>
-        <div class="grid sm:grid-cols-12 gap-1 sm:gap-4 py-4 border-b border-white/10">
-          <code class="sm:col-span-5 font-mono text-[13.5px] text-white break-all">identity.verification_session.verified / .requires_input</code>
-          <p class="sm:col-span-7 text-lavender text-[14px] leading-relaxed">
-            Merchant KYC outcomes during onboarding.
-          </p>
-        </div>
-        <div class="grid sm:grid-cols-12 gap-1 sm:gap-4 py-4 border-b border-white/10">
-          <code class="sm:col-span-5 font-mono text-[13.5px] text-white break-all">account.updated</code>
-          <p class="sm:col-span-7 text-lavender text-[14px] leading-relaxed">
-            Connect status sync — payouts enabled, restricted, or rejected.
-          </p>
-        </div>
-        <div class="grid sm:grid-cols-12 gap-1 sm:gap-4 py-4 border-b border-white/10">
-          <code class="sm:col-span-5 font-mono text-[13.5px] text-white break-all">charge.refunded</code>
-          <p class="sm:col-span-7 text-lavender text-[14px] leading-relaxed">
-            Order refunded and its tickets voided.
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Code sample -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="mb-6">
-      <div class="text-[13px] tracking-[0.18em] uppercase text-lavender font-semibold">Example</div>
-      <h2 class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight mt-1">A ten-minute hold, in one call</h2>
-    </div>
-    <pre class="bg-ink2 border border-white/10 rounded-xl p-5 font-mono text-[13px] text-lavender overflow-x-auto leading-relaxed">curl <span class="text-volt">-X POST</span> "https://entra.sbs/api/checkout?action=hold-tickets" \
-  -H "Content-Type: application/json" \
-  -d '{"event_id":"&lt;uuid&gt;","items":[{"tier_id":"t_ab12cd","qty":2}],"email":"buyer@example.com"}'</pre>
-    <div class="mt-5 border-l-2 border-volt pl-5 text-lavender text-[14.5px] leading-relaxed max-w-3xl">
-      Every response is <code class="font-mono text-[13px] text-white/90">{ ok: true, data }</code>
-      or <code class="font-mono text-[13px] text-white/90">{ ok: false, error: { code, message } }</code>.
-      Inventory math happens inside a single PostgreSQL transaction — a 409 means someone genuinely
-      beat you to the last ticket.
-    </div>
-  </section>
-
-  <!-- Gate scanner -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="card p-7 sm:p-9 flex flex-wrap items-center justify-between gap-6">
-      <div class="max-w-2xl">
-        <div class="text-volt text-[13px] font-bold tracking-[0.14em] uppercase mb-3">Gate scanner</div>
-        <p class="text-lavender text-[15px] leading-relaxed">
-          The gate scanner at <a href="/scanner" class="text-volt no-underline hover:underline">/scanner</a>
-          is a mobile-first web app — no store install, works on any phone with a camera.
-          Custom kiosk?
-          <span class="font-mono text-[13.5px] text-white/90">POST /api/scanner?action=checkin</span>
-          with a merchant session and a decoded QR hash.
-        </p>
-      </div>
-      <a href="/scanner" class="btn btn-ghost">Open the scanner</a>
-    </div>
-  </section>
-
-  <!-- CTA band -->
-  <section class="max-w-6xl mx-auto px-5 pb-20">
-    <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-midnight to-ink2 p-8 sm:p-12 flex flex-wrap items-center justify-between gap-6">
-      <div>
-        <h2 class="text-[24px] sm:text-[30px] font-bold text-white tracking-tight">Building for the 2027 launch?</h2>
-        <p class="text-lavender mt-2 text-[15px]">Early-access partners get self-serve API keys, webhooks, and white-label tooling first.</p>
-      </div>
-      <a href="/contact?type=partnership" class="btn btn-ghost">Register for API early access</a>
-    </div>
-  </section>
+<main id="main">
+<section class="wrap pt-16"><span class="badge badge-lav">Available soon</span><h1 class="h1 max-w-[17ch] mt-5">The API, webhooks and docs are on their way</h1>
+  <p class="lead mt-5 max-w-[56ch]">We are proving everything in our own pilot first. Developer access opens in mid 2027.</p>
+  <div class="flex flex-wrap gap-3 mt-8"><a class="btn btn-volt" href="/contact?type=sales&amp;topic=api">Register interest</a><a class="btn btn-ghost" href="/#roadmap">See the roadmap</a></div>
+  <dl class="grid md:grid-cols-2 gap-x-16 mt-16 mb-0"><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">API</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Create events, read orders and check tickets from your own system.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">Webhooks</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Get a message the moment a ticket is sold, refunded or scanned.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">White-label</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Run the whole thing on your own domain, in your own colours.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">Documentation</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Guides, examples and a test mode to build against.</dd></div></dl></section>
+<section class="wrap pt-20"><div class="panel p-8 sm:p-12"><h2 class="h2">Need something sooner?</h2><p class="lead mt-4 max-w-[56ch]">You can already sell, scan, refund and download every order without code. If your venue needs a direct link to its own system, talk to us about the pilot.</p><a class="btn btn-ghost mt-7" href="/contact?type=sales&amp;topic=api">Contact sales</a></div></section>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav('developers');
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

@@ -2,253 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Sign in — ENTRA</title>
-  <meta name="description" content="Sign in to ENTRA to hold tickets, check out atomically, and open your QR wallet."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Sign in. ENTRA</title>
+  <meta name="description" content="Sign in to see your tickets."/>
+  <meta name="robots" content="noindex"/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
+  <script src="/assets/auth.js" defer></script>
+  <script src="/assets/pages/login.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="">
 <div id="nav"></div>
-
-<main class="flex-1">
-  <div class="max-w-md mx-auto px-5 mt-16">
-    <div class="card p-8 fade-up">
-      <h1 class="text-[28px] font-bold text-white tracking-tight text-balance">Your tickets, one tap away.</h1>
-      <p class="text-lavender text-[14px] leading-relaxed mt-2">Sign in to hold tickets, check out, and open your QR wallet.</p>
-
-      <div class="flex gap-6 border-b border-white/10 mt-6">
-        <button type="button" id="tab-signin" class="pb-3 text-[14px] font-bold border-b-2 transition-colors">Sign in</button>
-        <button type="button" id="tab-signup" class="pb-3 text-[14px] font-bold border-b-2 transition-colors">Create account</button>
-      </div>
-
-      <!-- Sign in -->
-      <div id="panel-signin" class="mt-6">
-        <form id="signin-form" novalidate>
-          <label class="label" for="si-email">Email</label>
-          <input class="input" id="si-email" type="email" autocomplete="email" placeholder="you@example.com"/>
-          <label class="label mt-4" for="si-pass">Password</label>
-          <input class="input" id="si-pass" type="password" autocomplete="current-password" placeholder="Your password"/>
-          <button class="btn btn-volt w-full mt-6" id="si-btn" type="submit">Sign in</button>
-        </form>
-        <button class="btn btn-ghost w-full mt-3" id="magic-btn" type="button">Email me a sign-in link</button>
-        <div class="text-center mt-4">
-          <button type="button" id="forgot-btn" class="text-[13px] text-lavender/70 hover:text-volt transition-colors">Forgot password?</button>
-        </div>
-      </div>
-
-      <!-- Create account -->
-      <div id="panel-signup" class="mt-6 hidden">
-        <form id="signup-form" novalidate>
-          <label class="label" for="su-name">Full name</label>
-          <input class="input" id="su-name" type="text" autocomplete="name" maxlength="120" placeholder="Aisyah Rahman"/>
-          <label class="label mt-4" for="su-email">Email</label>
-          <input class="input" id="su-email" type="email" autocomplete="email" placeholder="you@example.com"/>
-          <label class="label mt-4" for="su-pass">Password</label>
-          <input class="input" id="su-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters"/>
-          <button class="btn btn-volt w-full mt-6" id="su-btn" type="submit">Create account</button>
-        </form>
-        <div id="su-confirm" class="hidden mt-5 p-4 rounded-xl border border-volt/40 bg-volt/10 text-volt text-[14px] leading-relaxed">
-          Check your inbox to confirm your email, then sign in here.
-        </div>
-      </div>
-    </div>
-
-    <p class="text-center text-[13.5px] text-lavender mt-5">Organizing events? <a href="/merchant/login" class="text-volt">Merchant sign-in</a></p>
-  </div>
+<main id="main">
+<div class="grid lg:grid-cols-2" style="min-height:calc(100svh - 65px)"><div class="px-6 py-14 grid place-items-center"><div class="w-full max-w-[420px]" id="auth"></div></div><div class="hidden lg:block relative overflow-hidden" id="art" aria-hidden="true"></div></div>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav(null);
-
-  (function () {
-    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-    let busy = false;
-
-    function redirect() {
-      const next = ENTRA.qs('next');
-      location.href = (next && next.charAt(0) === '/') ? next : '/discover';
-    }
-
-    function supaOrToast() {
-      const s = ENTRA.supa();
-      if (!s) ENTRA.toast('Sign-in is unavailable right now. Please try again later.', 'signal');
-      return s;
-    }
-
-    // ---------- tabs ----------
-    const tabSignin = document.getElementById('tab-signin');
-    const tabSignup = document.getElementById('tab-signup');
-    const panelSignin = document.getElementById('panel-signin');
-    const panelSignup = document.getElementById('panel-signup');
-
-    function setTab(name) {
-      tabSignin.className = 'pb-3 text-[14px] font-bold border-b-2 transition-colors ' +
-        (name === 'signin' ? 'text-volt border-volt' : 'text-lavender border-transparent hover:text-white');
-      tabSignup.className = 'pb-3 text-[14px] font-bold border-b-2 transition-colors ' +
-        (name === 'signup' ? 'text-volt border-volt' : 'text-lavender border-transparent hover:text-white');
-      panelSignin.classList.toggle('hidden', name !== 'signin');
-      panelSignup.classList.toggle('hidden', name !== 'signup');
-    }
-
-    tabSignin.addEventListener('click', () => setTab('signin'));
-    tabSignup.addEventListener('click', () => setTab('signup'));
-
-    // ---------- sign in ----------
-    const siEmail = document.getElementById('si-email');
-    const siPass = document.getElementById('si-pass');
-    const siBtn = document.getElementById('si-btn');
-
-    document.getElementById('signin-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = siEmail.value.trim();
-      const password = siPass.value;
-      if (!EMAIL_RE.test(email)) { ENTRA.toast('Enter a valid email address.', 'signal'); return; }
-      if (!password) { ENTRA.toast('Enter your password.', 'signal'); return; }
-      const s = supaOrToast();
-      if (!s) return;
-
-      busy = true;
-      siBtn.disabled = true;
-      siBtn.textContent = 'Signing in…';
-      try {
-        const { error } = await s.auth.signInWithPassword({ email, password });
-        if (error) {
-          if (error.message === 'Invalid login credentials') ENTRA.toast('Wrong email or password.', 'signal');
-          else ENTRA.toast(error.message, 'signal');
-          return;
-        }
-        redirect();
-      } catch (e2) {
-        ENTRA.toast((e2 && e2.message) || 'Sign-in failed. Please try again.', 'signal');
-      } finally {
-        busy = false;
-        siBtn.disabled = false;
-        siBtn.textContent = 'Sign in';
-      }
-    });
-
-    // ---------- magic link ----------
-    const magicBtn = document.getElementById('magic-btn');
-
-    magicBtn.addEventListener('click', async () => {
-      const email = siEmail.value.trim();
-      if (!EMAIL_RE.test(email)) { ENTRA.toast('Enter a valid email address first.', 'signal'); return; }
-      const s = supaOrToast();
-      if (!s) return;
-
-      busy = true;
-      magicBtn.disabled = true;
-      magicBtn.textContent = 'Sending link…';
-      try {
-        const { error } = await s.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: location.origin + '/discover' },
-        });
-        if (error) { ENTRA.toast(error.message, 'signal'); return; }
-        ENTRA.toast('Magic link sent to ' + email, 'volt');
-      } catch (e2) {
-        ENTRA.toast((e2 && e2.message) || 'Could not send the link.', 'signal');
-      } finally {
-        busy = false;
-        magicBtn.disabled = false;
-        magicBtn.textContent = 'Email me a sign-in link';
-      }
-    });
-
-    // ---------- forgot password ----------
-    const forgotBtn = document.getElementById('forgot-btn');
-
-    forgotBtn.addEventListener('click', async () => {
-      const email = siEmail.value.trim();
-      if (!EMAIL_RE.test(email)) { ENTRA.toast('Enter your email address above first.', 'signal'); return; }
-      const s = supaOrToast();
-      if (!s) return;
-
-      busy = true;
-      forgotBtn.disabled = true;
-      try {
-        const { error } = await s.auth.resetPasswordForEmail(email, {
-          redirectTo: location.origin + '/login',
-        });
-        if (error) { ENTRA.toast(error.message, 'signal'); return; }
-        ENTRA.toast('Reset link sent.', 'info');
-      } catch (e2) {
-        ENTRA.toast((e2 && e2.message) || 'Could not send the reset link.', 'signal');
-      } finally {
-        busy = false;
-        forgotBtn.disabled = false;
-      }
-    });
-
-    // ---------- create account ----------
-    const suName = document.getElementById('su-name');
-    const suEmail = document.getElementById('su-email');
-    const suPass = document.getElementById('su-pass');
-    const suBtn = document.getElementById('su-btn');
-    const suConfirm = document.getElementById('su-confirm');
-
-    document.getElementById('signup-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = suName.value.trim();
-      const email = suEmail.value.trim();
-      const password = suPass.value;
-      if (!name) { ENTRA.toast('Enter your full name.', 'signal'); return; }
-      if (!EMAIL_RE.test(email)) { ENTRA.toast('Enter a valid email address.', 'signal'); return; }
-      if (password.length < 8) { ENTRA.toast('Password must be at least 8 characters.', 'signal'); return; }
-      const s = supaOrToast();
-      if (!s) return;
-
-      busy = true;
-      suBtn.disabled = true;
-      suBtn.textContent = 'Creating account…';
-      try {
-        const res = await s.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { full_name: name },
-            emailRedirectTo: location.origin + '/discover',
-          },
-        });
-        if (res && res.error) { ENTRA.toast(res.error.message, 'signal'); return; }
-        if (res && res.data && res.data.session) { redirect(); return; }
-        suConfirm.classList.remove('hidden');
-        suConfirm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      } catch (e2) {
-        ENTRA.toast((e2 && e2.message) || 'Could not create your account.', 'signal');
-      } finally {
-        busy = false;
-        suBtn.disabled = false;
-        suBtn.textContent = 'Create account';
-      }
-    });
-
-    // ---------- catch magic-link / confirmation returns ----------
-    const s0 = ENTRA.supa();
-    if (s0) {
-      s0.auth.onAuthStateChange((evt, session) => {
-        if (session && !busy) redirect();
-      });
-    }
-
-    setTab('signin');
-  })();
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

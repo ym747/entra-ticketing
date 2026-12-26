@@ -1,188 +1,127 @@
 // ============================================================
-// ENTRA — api/public.js
-// Public (anon) endpoints:
-//   GET  ?action=events[&category=&q=]   live event directory
-//   GET  ?action=event-detail&slug=|id=  full sales-page payload
-//   POST ?action=submit-inquiry          sales/support/partnership/other
-//   POST ?action=waitlist                landing-page waitlist
+// ENTRA: api/public.js  (no sign-in needed)
+//   GET  events           what is on sale
+//   GET  event-detail     one event page, with the seats that are taken
+//   GET  share            /e/<event>: the short link, with a picture for WhatsApp
+//   POST submit-inquiry   sales, support, partnership, other, waitlist
+//   POST resend-tickets   email someone the links to their tickets
+//   GET  plans            prices, for the pricing page and sign-up
+//   GET  terms            has this signed-in person accepted the terms?
+//   POST accept-terms     they tick the box
+//   GET  health           which settings are still missing
 // ============================================================
-const {
-  supabaseAdmin, ok, err, allowCors, readJson, EMAIL_RE,
-} = require('../lib/server');
-const { inquiryAlertEmail, inquiryReceivedEmail } = require('../lib/email-templates');
+const { APP_URL, EMAIL_RE, UUID_RE, ok, okShared, err, allowCors, supabaseAdmin, readJson, getClientIp, getSession, rateLimit, one, many, supabaseSecret, failure, TERMS_VERSION } = require('../lib/server');
+const { CATEGORIES, availabilityFor, publicEvent, eventCard, takenSeats, feeRate } = require('../lib/events');
+const { featuresOf } = require('../lib/merchant-auth');
+const { record, hasAccepted, kindOf } = require('../lib/consent');
+const { sendEmail, SUPPORT_TO, SALES_TO, T } = require('../lib/email');
 
-const CATEGORIES = [
-  'Concerts & Festivals',
-  'Combat Sports & Athletics',
-  'Conferences & Expos',
-  'Nightlife & Clubs',
-  'Theatre & Performing Arts',
-  'Workshops & Creator Events',
-];
-
-function availabilityFor(event, holdMap) {
-  const rows = [];
-  for (const t of event.tiers || []) {
-    const held = holdMap[`${event.id}:${t.id}`] || 0;
-    rows.push({
-      id: t.id, name: t.name, kind: 'tier',
-      price_cents: t.price_cents ?? 0,
-      capacity: t.capacity ?? 0,
-      sold_count: t.sold_count ?? 0,
-      max_per_order: t.max_per_order || null,
-      available: Math.max(0, (t.capacity ?? 0) - (t.sold_count ?? 0) - held),
-    });
-  }
-  for (const c of event.combos || []) {
-    const held = holdMap[`${event.id}:${c.id}`] || 0;
-    rows.push({
-      id: c.id, name: c.name, kind: 'combo',
-      description: c.description || '',
-      price_cents: c.price_cents ?? 0,
-      capacity: c.capacity ?? 0,
-      sold_count: c.sold_count ?? 0,
-      max_per_order: null,
-      available: Math.max(0, (c.capacity ?? 0) - (c.sold_count ?? 0) - held),
-    });
-  }
-  return rows;
-}
-
-async function activeHoldMap(supabase, eventIds) {
-  if (!eventIds.length) return {};
-  const { data } = await supabase
-    .from('ticket_holds')
-    .select('event_id, tier_id, qty')
-    .eq('status', 'active')
-    .in('event_id', eventIds);
-  const map = {};
-  for (const h of data || []) map[`${h.event_id}:${h.tier_id}`] = (map[`${h.event_id}:${h.tier_id}`] || 0) + h.qty;
-  return map;
-}
-
-function eventCard(ev, avail) {
-  const sellable = avail.filter((a) => a.kind === 'tier' && a.available > 0);
-  const minPrice = sellable.length ? Math.min(...sellable.map((a) => a.price_cents)) : null;
-  const totalAvailable = avail.reduce((s, a) => s + (a.kind === 'tier' ? a.available : 0), 0);
-  return {
-    id: ev.id, slug: ev.slug, title: ev.title, organizer: ev.organizer,
-    category: ev.category, venue: ev.venue, city: ev.city,
-    event_date: ev.event_date, banner_url: ev.banner_url,
-    description: (ev.description || '').slice(0, 160),
-    min_price_cents: minPrice,
-    sold_out: totalAvailable === 0,
-  };
+// Chat apps read the title, picture and text from here. People go straight on to
+// the event page.
+function sharePage(res, slug, ev) {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), to = `/event?slug=${encodeURIComponent(slug)}`;
+  const card = ev && eventCard(ev), title = ev ? ev.title : 'Events on ENTRA';
+  const date = ev && new Date(ev.event_date).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  const text = ev ? [date, [ev.venue, ev.city].filter(Boolean).join(', '), card.sold_out ? 'Sold out' : `Tickets from RM ${(card.min_price_cents / 100).toFixed(2)}`].filter(Boolean).join('. ') : 'Find your next night out.';
+  const image = (ev && ev.banner_url) || `${APP_URL}/assets/og.png`;
+  const meta = [['og:type', 'website'], ['og:site_name', 'ENTRA'], ['og:title', title], ['og:description', text], ['og:url', `${APP_URL}/e/${encodeURIComponent(slug)}`], ['og:image', image]].map(([k, v]) => `<meta property="${k}" content="${esc(v)}"/>`).join('');
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+  return res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${esc(title)}</title><meta name="description" content="${esc(text)}"/>${meta}<meta name="twitter:card" content="summary_large_image"/><meta http-equiv="refresh" content="0;url=${esc(to)}"/></head><body style="margin:0;background:#07040F;color:#fff;font-family:sans-serif"><p style="padding:24px"><a style="color:#E8FF5A" href="${esc(to)}">${esc(title)}</a></p></body></html>`);
 }
 
 module.exports = async (req, res) => {
   if (allowCors(req, res)) return;
-  const supabase = supabaseAdmin();
   const action = req.query.action;
-
   try {
-    // ---------------- events directory ----------------
+    if (req.method === 'GET' && action === 'health') {
+      const need = { SUPABASE_URL: 1, SUPABASE_SECRET_KEY: supabaseSecret(), SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY, STRIPE_SECRET_KEY: 1, RESEND_API_KEY: 1, ADMIN_EMAILS: 1, APP_URL: 1, CRON_SECRET: 1 };
+      const missing = Object.entries(need).filter(([k, v]) => !(v === 1 ? process.env[k] : v)).map(([k]) => k);
+      let database = 'not connected';
+      try { const r = await supabaseAdmin().from('system_state').select('key').limit(1); database = r.error ? 'connected, but the SQL has not been run yet' : 'ready'; } catch { /* key missing */ }
+      return ok(res, { ready: !missing.length && database === 'ready', missing, database });
+    }
+    const supabase = supabaseAdmin();
+
+    if (req.method === 'GET' && action === 'plans') {
+      const [plans, card] = await Promise.all([supabase.from('plans').select('*').then(many), supabase.from('system_state').select('value').eq('key', 'card_rate').then(one)]);
+      return okShared(res, { plans, card: card ? card.value : { bps: 300, fixed: 100 } }, 30);
+    }
+
+    if (action === 'terms' || action === 'accept-terms') {
+      const s = await getSession(req, supabase);
+      if (!s) return err(res, 401, 'unauthorized', 'Please sign in.');
+      const body = req.method === 'POST' ? await readJson(req) : {}, kind = await kindOf(supabase, s.user, body.portal || req.query.portal);
+      if (req.method === 'POST') {
+        if (body.accept !== true) return err(res, 400, 'not_accepted', 'Tick the box to accept the terms.');
+        // Only what the person was shown is ever recorded.
+        if (kind === 'merchant' && body.kind !== 'merchant') return err(res, 409, 'more_terms', 'Selling tickets also needs the ENTRA Merchant Sales Agreement.');
+        await record(supabase, req, s.user, kind);
+        return ok(res, { accepted: true, version: TERMS_VERSION });
+      }
+      return ok(res, { accepted: await hasAccepted(supabase, req, s.user, kind), version: TERMS_VERSION, kind });
+    }
+
     if (req.method === 'GET' && action === 'events') {
-      await supabase.rpc('expire_stale_holds', { p_event_id: null });
-      let query = supabase.from('events')
-        .select('*')
-        .eq('status', 'live')
-        .order('event_date', { ascending: true })
-        .limit(60);
-      const category = req.query.category;
-      if (category && CATEGORIES.includes(category)) query = query.eq('category', category);
-
-      const { data: events } = await query;
-      const list = events || [];
-      const holdMap = await activeHoldMap(supabase, list.map((e) => e.id));
-      const q = (req.query.q || '').toLowerCase().trim();
-      const cards = list
-        .map((ev) => eventCard(ev, availabilityFor(ev, holdMap)))
-        .filter((c) => !q || `${c.title} ${c.organizer || ''} ${c.city || ''} ${c.venue || ''}`.toLowerCase().includes(q));
-      return ok(res, { events: cards, categories: CATEGORIES });
+      let q = supabase.from('events').select('*, organizations!inner (approval_status, is_suspended)').eq('status', 'live')
+        .eq('organizations.approval_status', 'approved').eq('organizations.is_suspended', false)
+        .gte('event_date', new Date(Date.now() - 12 * 3600e3).toISOString()).order('event_date').limit(100);
+      if (CATEGORIES.includes(req.query.category)) q = q.eq('category', req.query.category);
+      return okShared(res, { events: many(await q).map(eventCard), categories: CATEGORIES }, 15);
     }
 
-    // ---------------- single event sales page ----------------
+    if (req.method === 'GET' && action === 'share') {
+      const slug = String(req.query.slug || '').slice(0, 120), ev = one(await supabase.from('events').select('*, organizations (approval_status, is_suspended)').eq('slug', slug).eq('status', 'live'));
+      return sharePage(res, slug, ev && ev.organizations.approval_status === 'approved' && !ev.organizations.is_suspended ? ev : null);
+    }
+
     if (req.method === 'GET' && action === 'event-detail') {
-      const key = req.query.slug ? 'slug' : req.query.id ? 'id' : null;
-      if (!key) return err(res, 400, 'bad_request', 'Provide ?slug= or ?id=');
-      const { data: ev } = await supabase
-        .from('events').select('*').eq(key, req.query[key]).eq('status', 'live').limit(1);
-      const event = ev && ev[0];
-      if (!event) return err(res, 404, 'not_found', 'Event not found or not on sale.');
-
-      await supabase.rpc('expire_stale_holds', { p_event_id: event.id });
-      const holdMap = await activeHoldMap(supabase, [event.id]);
-      const { data: org } = await supabase
-        .from('organizations').select('name, approval_status, fee_bps').eq('id', event.org_id).limit(1);
-
-      return ok(res, {
-        event: {
-          ...event,
-          organizer_name: (org && org[0] && org[0].name) || event.organizer,
-          fee_bps: (org && org[0] && org[0].fee_bps) || 500,
-        },
-        availability: availabilityFor(event, holdMap),
-      });
+      const slug = String(req.query.slug || ''), id = String(req.query.id || '');
+      if (!slug && !UUID_RE.test(id)) return err(res, 404, 'not_found', 'Event not found.');
+      const find = () => supabase.from('events').select('*, organizations (*, plans (*))').eq(slug ? 'slug' : 'id', slug || id).eq('status', 'live');
+      let ev = one(await find());
+      if (!ev || ev.organizations.approval_status !== 'approved' || ev.organizations.is_suspended) return err(res, 404, 'not_found', 'This event is not on sale.');
+      const { data: swept } = await supabase.rpc('expire_stale_holds', { p_event_id: ev.id });
+      if (swept) ev = one(await find()) || ev;
+      const [rate, taken] = await Promise.all([feeRate(supabase, ev.org_id), takenSeats(supabase, ev)]);
+      return okShared(res, { event: publicEvent(ev, rate, featuresOf(ev.organizations)), availability: availabilityFor(ev), taken }, 3);
     }
 
-    // ---------------- inquiries + waitlist ----------------
-    if (req.method === 'POST' && (action === 'submit-inquiry' || action === 'waitlist')) {
-      const body = await readJson(req);
-      if (body.honeypot) return ok(res, { received: true }); // silent spam trap
+    if (req.method === 'POST' && action === 'submit-inquiry') {
+      const b = await readJson(req);
+      if (b.honeypot) return ok(res, { received: true });
+      if (!(await rateLimit(supabase, `inquiry:${getClientIp(req)}`, 6, 3600))) return err(res, 429, 'slow_down', 'You have sent several messages. Please wait an hour or email support@entra.sbs.');
+      const s = (v, n) => String(v || '').trim().slice(0, n) || null;
+      const type = ['sales', 'support', 'partnership', 'waitlist'].includes(b.inquiry_type) ? b.inquiry_type : 'other';
+      const email = String(b.email || '').trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) return err(res, 400, 'bad_email', 'Enter a valid email address.');
+      if (!s(b.full_name, 120)) return err(res, 400, 'bad_name', 'Enter your name.');
+      const row = { inquiry_type: type, email, full_name: s(b.full_name, 120), phone: s(b.phone, 30), country: s(b.country, 60), topic: s(b.topic, 80), company_name: s(b.company_name, 160), industry: s(b.industry, 120), estimated_monthly_tickets: s(b.estimated_monthly_tickets, 60), message: s(b.message, 4000) };
+      const saved = one(await supabase.from('inquiries').insert(row).select('id'));
+      await sendEmail(supabase, { kind: 'inquiry_alert', from: 'support', to: type === 'support' ? SUPPORT_TO() : SALES_TO(), ref_id: saved.id,
+        build: () => ({ subject: `[${type}] ${row.full_name}${row.company_name ? ', ' + row.company_name : ''}`.replace(/[\r\n]/g, ' '), html: T.inquiryAlertEmail({ inquiry: row }), reply_to: email }) });
+      await sendEmail(supabase, { kind: 'inquiry_received', from: 'support', to: email, ref_id: saved.id,
+        // Only a plain name is repeated back, so this form cannot be used to send links to strangers.
+        build: () => ({ subject: 'We received your message', html: T.inquiryReceivedEmail({ name: /^[\p{L}' -]{1,40}$/u.test(row.full_name) ? row.full_name : '', type }) }) });
+      return ok(res, { received: true });
+    }
 
-      const type = action === 'waitlist'
-        ? 'waitlist'
-        : ['sales', 'support', 'partnership', 'other'].includes(body.inquiry_type) ? body.inquiry_type : 'other';
-      const email = String(body.email || '').trim().toLowerCase();
-      if (!EMAIL_RE.test(email)) return err(res, 400, 'bad_email', 'Please provide a valid email address.');
-      const name = String(body.full_name || '').trim().slice(0, 120);
-      if (action === 'submit-inquiry' && !name) {
-        return err(res, 400, 'bad_name', 'Please provide your full name.');
+    if (req.method === 'POST' && action === 'resend-tickets') {
+      const email = String((await readJson(req)).email || '').trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) return err(res, 400, 'bad_email', 'Enter a valid email address.');
+      const allowed = (await rateLimit(supabase, `resend-ip:${getClientIp(req)}`, 10, 3600)) && (await rateLimit(supabase, `resend:${email}`, 3, 3600));
+      if (allowed) {
+        const orders = many(await supabase.from('orders').select('id, access_token, events!inner (title, event_date)').eq('buyer_email', email).eq('status', 'paid')
+          .gte('events.event_date', new Date(Date.now() - 86400e3).toISOString()).order('created_at', { ascending: false }).limit(20));
+        if (orders.length) await sendEmail(supabase, { kind: 'my_tickets', from: 'ticket', to: email, build: () => ({ subject: 'Your ENTRA tickets', html: T.myTicketsEmail({ orders, appUrl: APP_URL }) }) });
       }
-      const message = String(body.message || '').trim().slice(0, 4000);
-
-      const row = {
-        inquiry_type: type,
-        full_name: name || null,
-        email,
-        company_name: String(body.company_name || '').trim().slice(0, 160) || null,
-        industry: String(body.industry || '').trim().slice(0, 120) || null,
-        estimated_monthly_tickets: String(body.estimated_monthly_tickets || '').trim().slice(0, 60) || null,
-        message: message || null,
-      };
-      const { data: inserted, error: insertErr } = await supabase
-        .from('inquiries').insert(row).select('id').limit(1);
-      if (insertErr) throw insertErr;
-
-      // Instant alert to the platform inbox + confirmation to the sender.
-      try {
-        const { resendClient, APP_URL } = require('../lib/server');
-        const { EMAIL_FROM } = process.env;
-        const resend = resendClient();
-        const alertTo = process.env.ADMIN_ALERT_EMAIL || 'yugendran1@entra.sbs';
-        if (resend && EMAIL_FROM) {
-          await resend.emails.send({
-            from: EMAIL_FROM,
-            to: alertTo,
-            subject: `[ENTRA ${type}] ${name || email}`,
-            html: inquiryAlertEmail({ inquiry: row }),
-          });
-          await resend.emails.send({
-            from: EMAIL_FROM,
-            to: email,
-            subject: 'ENTRA — we received your message',
-            html: inquiryReceivedEmail({ name, type }),
-          });
-        }
-      } catch (e) {
-        console.error('[entra] inquiry email failed:', e.message);
-      }
-      return ok(res, { id: inserted && inserted[0] && inserted[0].id, received: true });
+      // Same answer either way, so nobody can test who bought tickets.
+      return ok(res, { sent: true });
     }
 
     return err(res, 404, 'unknown_action', 'Unknown action.');
   } catch (e) {
-    console.error('[entra] public error:', e.message);
-    return err(res, 500, 'server_error', 'Something went wrong. Please try again.');
+    return failure(res, 'public', action, e);
   }
 };

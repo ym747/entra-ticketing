@@ -2,125 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Buy tickets — ENTRA</title>
-  <meta name="description" content="Secure your tickets with a 10-minute atomic hold, instant QR passes, and fair-buyer anti-scalper protection."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Event. ENTRA</title>
+  <meta name="description" content="Get your tickets on ENTRA."/>
+  <meta name="robots" content="noindex"/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
+  <script src="/assets/seats.js" defer></script>
+  <script src="/assets/event-page.js" defer></script>
+  <script src="/assets/pages/event.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="">
 <div id="nav"></div>
-
-<main class="flex-1">
-  <div id="event-root" class="min-h-[60vh]">
-    <div class="max-w-6xl mx-auto px-5 py-24 text-center text-lavender/70">
-      <div class="inline-block w-9 h-9 border-2 border-volt/30 border-t-volt rounded-full animate-spin"></div>
-      <p class="mt-4 text-[14px] tracking-[0.14em] uppercase">Loading event…</p>
-    </div>
-  </div>
+<main id="main">
+<div id="held" class="no-print"></div><div id="event"><div class="loading"><span class="spin"></span>Opening the event</div></div>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav(null);
-
-  (function () {
-    const root = document.getElementById('event-root');
-    const slug = ENTRA.qs('slug');
-    const id = ENTRA.qs('id');
-
-    if (!slug && !id) return notFound();
-    if (ENTRA.qs('cancelled') === '1') {
-      setTimeout(() => ENTRA.toast('Checkout cancelled — your held tickets were released.', 'info'), 600);
-    }
-
-    const detailPath = 'public?action=event-detail&' + (slug ? 'slug=' + encodeURIComponent(slug) : 'id=' + encodeURIComponent(id));
-    let ev = null;
-    let renderer = null;
-
-    function notFound() {
-      root.innerHTML =
-        '<div class="max-w-xl mx-auto px-5 py-28 text-center">' +
-        '  <div class="text-[64px] font-bold text-volt">404</div>' +
-        '  <h1 class="text-2xl font-bold text-white mt-2">Event not found</h1>' +
-        '  <p class="text-lavender mt-3">This event may be unpublished, sold out, or the link is incorrect.</p>' +
-        '  <a href="/discover" class="btn btn-volt mt-7">Browse live events</a>' +
-        '</div>';
-    }
-
-    // Checkout: hold -> Stripe session -> redirect.
-    async function onCheckout(email, items, ui) {
-      let hold = null;
-      try {
-        hold = await ENTRA.api('checkout?action=hold-tickets', {
-          method: 'POST',
-          body: { event_id: ev.id, items, email, device_hash: ENTRA.deviceHash() },
-        });
-        ui.showTimer(hold.expires_at, {
-          onEnd: () => ENTRA.toast('Your 10-minute hold expired — tickets released.', 'signal'),
-          onCancel: async () => {
-            try { await ENTRA.api('checkout?action=release-hold', { method: 'POST', body: { order_id: hold.order_id } }); } catch (e) {}
-            ui.hideTimer();
-            ENTRA.toast('Tickets released back to inventory.', 'info');
-          },
-        });
-        const session = await ENTRA.api('checkout?action=create-session', {
-          method: 'POST',
-          body: { order_id: hold.order_id },
-        });
-        if (session && session.url) {
-          location.href = session.url;
-          return;
-        }
-        throw { message: 'Checkout could not be started. Please try again.' };
-      } catch (e) {
-        if (hold && hold.order_id) {
-          try { await ENTRA.api('checkout?action=release-hold', { method: 'POST', body: { order_id: hold.order_id } }); } catch (e2) {}
-        }
-        ui.hideTimer();
-        ENTRA.toast(e.message || 'Checkout failed. Please try again.', 'signal');
-        throw e;
-      }
-    }
-
-    async function load() {
-      try {
-        const data = await ENTRA.api(detailPath);
-        ev = data.event;
-        document.title = ev.title + ' — ENTRA';
-        renderer = ENTRA.renderEventDetail(root, data, { onCheckout });
-      } catch (e) {
-        notFound();
-      }
-    }
-
-    // Live availability refresh every 20s (skipped while paying).
-    let paying = false;
-    const origCheckout = onCheckout;
-    setInterval(async () => {
-      if (!renderer || paying) return;
-      try {
-        const fresh = await ENTRA.api(detailPath);
-        renderer.refresh(fresh);
-      } catch (e) { /* silent */ }
-    }, 20000);
-
-    load();
-  })();
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /admin
+Disallow: /merchant
+Disallow: /scanner
+Disallow: /ticket
+Disallow: /api/
+Allow: /
+
+Sitemap: https://entra.sbs/sitemap.xml

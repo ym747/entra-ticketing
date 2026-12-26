@@ -2,194 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Pricing — ENTRA</title>
-  <meta name="description" content="Pay only when you sell. A 5% platform fee per ticket, passed to the buyer at checkout — no monthly fees, no setup costs, no lock-in. Custom volume rates for Enterprise."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Pricing. ENTRA</title>
+  <meta name="description" content="Start free and pay only when a ticket sells. Move to Premium for a lower fee on every ticket, paid monthly or yearly. Contract pricing for large venues."/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="canonical" href="https://entra.sbs/pricing"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ENTRA"/>
+  <meta property="og:title" content="Pricing. ENTRA"/>
+  <meta property="og:description" content="Start free and pay only when a ticket sells. Move to Premium for a lower fee on every ticket, paid monthly or yearly. Contract pricing for large venues."/>
+  <meta property="og:url" content="https://entra.sbs/pricing"/>
+  <meta property="og:image" content="https://entra.sbs/assets/og.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
+  <script src="/assets/pages/pricing.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="pricing">
 <div id="nav"></div>
+<main id="main">
+<section class="wrap pt-16"><h1 class="h1">Pay only when you sell</h1>
+  <p class="lead mt-5 max-w-[56ch]">Start with no monthly cost. When you sell more, Premium cuts the fee on every ticket.</p>
+  <div class="grid lg:grid-cols-3 gap-5 mt-12">
+  <div class="card rounded-[20px] p-7 sm:p-8 flex flex-col">
+<h2 class="text-[22px] font-semibold m-0 text-white">Free</h2><p class="mt-1 mb-0 muted">Pay as you go</p>
+<p class="mt-7 mb-0 leading-none"><span class="text-[46px] font-semibold tracking-[-.04em]">RM 0</span> <span class="ml-1 muted">a month</span></p>
+<p class="mt-3 mb-0 font-medium"><span data-price="free.fee">20% + RM 2.00</span> per ticket sold</p>
+<ul class="list-none p-0 mt-7 mb-8 grid gap-3 text-[15.5px]"><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span><span data-price="free.limit">100</span> tickets in total, across all your events</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Seat maps with numbered seats</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>PDF tickets with QR and code</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Gate scanner that works without a signal</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>A ledger of every fee, refund and payout</span></li></ul>
+<a class="btn btn-block mt-auto btn-ghost" href="/merchant/login?plan=free">Start free</a></div>
+  <div class="bg-paper text-ink rounded-[20px] p-7 sm:p-8 flex flex-col">
+<h2 class="text-[22px] font-semibold m-0 text-ink">Premium</h2><p class="mt-1 mb-0 text-black/60">For organizers who sell every month</p><div class="inline-flex self-start mt-5 p-1 gap-0.5 rounded-[11px] bg-black/[.07]" id="period" role="group" aria-label="How often to pay"><button type="button" data-period="month" aria-pressed="false">Monthly</button><button type="button" data-period="year" aria-pressed="true">Yearly</button></div><p class="mt-2 mb-0 text-[14.5px] text-black/60" id="period-note">RM 1,080 once a year. You save RM 108.</p>
+<p class="mt-7 mb-0 leading-none"><span class="text-[46px] font-semibold tracking-[-.04em]" id="premium-price">RM 90</span> <span class="ml-1 text-black/60">a month</span></p>
+<p class="mt-3 mb-0 font-medium"><span data-price="premium.fee">5% + RM 1.50</span> per ticket sold</p>
+<ul class="list-none p-0 mt-7 mb-8 grid gap-3 text-[15.5px]"><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#120B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Unlimited tickets</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#120B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Live sales, analytics and your own reports</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#120B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Promo codes</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#120B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Sign-ins for managers, finance and gate staff</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#120B3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Everything in Free</span></li></ul>
+<a class="btn btn-block mt-auto !bg-ink !text-white hover:!bg-midnight" href="/merchant/login?plan=premium&amp;period=year" id="go-premium">Choose Premium</a></div>
+  <div class="card rounded-[20px] p-7 sm:p-8 flex flex-col">
+<h2 class="text-[22px] font-semibold m-0 text-white">Enterprise</h2><p class="mt-1 mb-0 muted">For venues, leagues and festivals</p>
+<p class="mt-7 mb-0 leading-none"><span class="text-[46px] font-semibold tracking-[-.04em]">Custom</span> <span class="ml-1 muted">contract</span></p>
+<p class="mt-3 mb-0 font-medium">Flat, by volume, or interchange plus</p>
+<ul class="list-none p-0 mt-7 mb-8 grid gap-3 text-[15.5px]"><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Pricing that follows your volume</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Features switched on to suit you</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>Early access to the API and white-label</span></li><li class="flex gap-3"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#E8FF5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="flex-none mt-[5px]"><path d="m4 12.500 5 5L20 6.500"/></svg><span>A person to call</span></li></ul>
+<a class="btn btn-block mt-auto btn-ghost" href="/contact?type=sales&amp;topic=pricing">Contact sales</a></div>
+  </div><p class="muted mt-7 mb-0 max-w-[80ch]">Stripe also takes its own card fee, <span data-price="card.fee">3% + RM 1.00</span> for each payment with a Malaysian card. You decide who pays the fees: your buyers on top of the price, or you.</p></section>
 
-<main class="flex-1">
+<section class="wrap pt-28"><h2 class="h2">Work out what you keep</h2>
+  <div class="card !rounded-[22px] p-6 sm:p-10 mt-9 grid lg:grid-cols-[1fr_1.15fr] gap-12" id="calc"></div></section>
 
-  <!-- Hero -->
-  <section class="hero-grid border-b border-white/10">
-    <div class="max-w-6xl mx-auto px-5 pt-20 pb-16 sm:pt-24">
-      <div class="chip mb-6">Pricing</div>
-      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-white text-balance fade-up" style="max-width:840px">
-        Simple pricing. <span class="text-volt">Serious infrastructure.</span>
-      </h1>
-      <p class="mt-6 text-[17px] sm:text-[19px] text-lavender leading-relaxed max-w-2xl fade-up">
-        Pay only when you sell. No monthly fees, no setup costs, no lock-in.
-      </p>
-    </div>
-  </section>
+<section class="wrap pt-28"><h2 class="h2">Compare plans</h2><div class="scroll-x mt-8"><table class="tbl min-w-[640px]"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col">Premium</th><th scope="col">Enterprise</th></tr></thead><tbody>
+<tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Price</th><td>RM 0 a month</td><td><span data-price="premium.month">RM 99</span> a month, or <span data-price="premium.year_total">RM 1,080</span> a year</td><td>By contract</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">ENTRA fee, each ticket sold</th><td><span data-price="free.fee">20% + RM 2.00</span></td><td><span data-price="premium.fee">5% + RM 1.50</span></td><td>By contract</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Tickets you can sell</th><td><span data-price="free.limit">100</span> in total</td><td>Unlimited</td><td>Unlimited</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Paid straight to your own Stripe account</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Let buyers cover the fees, or pay them yourself</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Event pages, seat maps and numbered seats</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">PDF tickets with QR and code</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Gate scanner, with or without a signal</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Ledger of every fee, refund, dispute and payout</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Refunds, receipts and sales statement</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Free tickets for guests, up to 10% of an event</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Separate sign-ins for managers, finance and gate staff</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Live sales, and when you will sell out</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Analytics</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Reports you build yourself</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Promo codes</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Features switched on or off for you</th><td><span class="muted" aria-label="Not included">No</span></td><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">API, webhooks, white-label</th><td>Mid 2027</td><td>Mid 2027</td><td>Early access</td></tr></tbody></table></div></section>
 
-  <!-- Plans -->
-  <section class="max-w-6xl mx-auto px-5 py-16">
-    <div class="grid lg:grid-cols-2 gap-5 items-stretch">
-
-      <!-- Pay-as-you-go -->
-      <div class="card border-volt/50 glow-volt p-8 sm:p-10 flex flex-col">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="text-[13px] font-bold tracking-[0.16em] uppercase text-volt">Pay-as-you-go</h2>
-          <span class="badge badge-volt">Most popular</span>
-        </div>
-        <p class="mt-5 text-lavender text-[15px] leading-relaxed">
-          Built for growing organizers and independent promoters. RM 0 monthly fee — pay only per
-          ticket sold. Includes instant checkout, 10-minute atomic ticket holds, anti-scalper caps,
-          QR gate scanner, and automated email delivery.
-        </p>
-
-        <div class="mt-9 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span class="text-[56px] sm:text-[62px] leading-none font-bold text-volt">5%</span>
-          <span class="text-[15px] font-semibold text-[#EFEDFA]/85">platform fee per ticket</span>
-        </div>
-        <p class="mt-3 text-[13.5px] text-lavender/85 leading-relaxed max-w-md">
-          The fee is passed to the buyer at checkout — you always receive your full ticket price.
-        </p>
-
-        <ul class="mt-9 grid gap-3.5">
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Instant checkout</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">10-minute atomic ticket holds</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Anti-scalper caps</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">QR gate scanner app</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Automated ticket emails</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-volt shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Settlement via Stripe Connect</span>
-          </li>
-        </ul>
-
-        <div class="mt-auto pt-10">
-          <a href="/merchant/login" class="btn btn-volt w-full sm:w-auto">Start building</a>
-        </div>
-      </div>
-
-      <!-- Enterprise -->
-      <div class="card p-8 sm:p-10 flex flex-col">
-        <h2 class="text-[13px] font-bold tracking-[0.16em] uppercase text-lavender">Enterprise</h2>
-        <p class="mt-5 text-lavender text-[15px] leading-relaxed">
-          Custom volume-based rates, dedicated onboarding, white-label roadmap access, priority
-          event-day engineering support, and tailored settlement schedules.
-        </p>
-
-        <ul class="mt-9 grid gap-3.5">
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-lavender shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Custom fee schedules</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-lavender shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Dedicated onboarding engineer</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-lavender shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">White-label roadmap access (Q2 2027)</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-lavender shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Priority event-day support SLA</span>
-          </li>
-          <li class="flex items-start gap-3">
-            <span class="w-1.5 h-1.5 rounded-[3px] bg-lavender shrink-0 mt-[7px]"></span>
-            <span class="text-[15px] text-[#EFEDFA]/90">Tailored settlement schedules</span>
-          </li>
-        </ul>
-
-        <div class="mt-auto pt-10">
-          <a href="/contact?type=sales" class="btn btn-ghost w-full sm:w-auto">Contact sales</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section class="max-w-4xl mx-auto px-5 py-16">
-    <h2 class="text-[26px] sm:text-[32px] font-bold text-white tracking-tight">Frequently asked questions</h2>
-    <div class="mt-8 border-t border-white/10">
-      <div class="py-6 border-b border-white/10">
-        <h3 class="text-[17px] font-bold text-white">When do I get paid?</h3>
-        <p class="text-lavender text-[14.5px] leading-relaxed mt-2">
-          Revenue settles to your connected account automatically after each event. Standard
-          settlement schedules apply unless you negotiate a tailored schedule with our Enterprise
-          team. You can track every order, fee, and payout line in your merchant dashboard.
-        </p>
-      </div>
-      <div class="py-6 border-b border-white/10">
-        <h3 class="text-[17px] font-bold text-white">Who pays the platform fee?</h3>
-        <p class="text-lavender text-[14.5px] leading-relaxed mt-2">
-          Buyers do. The 5% fee appears as a separate line at checkout, and your ticket price is
-          untouched — you always receive your full list price per ticket.
-        </p>
-      </div>
-      <div class="py-6 border-b border-white/10">
-        <h3 class="text-[17px] font-bold text-white">What events can I host?</h3>
-        <p class="text-lavender text-[14.5px] leading-relaxed mt-2">
-          Most events publish instantly. Tier 1 events are auto-approved, Tier 2 events get a quick
-          manual review, and Tier 3 events cannot be published. See the full
-          <a href="/legal#risk" class="text-volt no-underline hover:underline">risk tier policy</a>
-          for details.
-        </p>
-      </div>
-      <div class="py-6 border-b border-white/10">
-        <h3 class="text-[17px] font-bold text-white">Do buyers need an account?</h3>
-        <p class="text-lavender text-[14.5px] leading-relaxed mt-2">
-          No. Buyers check out as guests with just an email address, and QR passes land in their
-          inbox the moment payment clears.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- CTA band -->
-  <section class="max-w-6xl mx-auto px-5 pb-20">
-    <div class="rounded-2xl border border-white/10 bg-gradient-to-br from-midnight to-ink2 p-8 sm:p-12 flex flex-wrap items-center justify-between gap-6">
-      <div>
-        <h2 class="text-[24px] sm:text-[30px] font-bold text-white tracking-tight">Ready to sell out your next event?</h2>
-        <p class="text-lavender mt-2 text-[15px]">Publish your first event in minutes — or talk to us about volume rates.</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <a href="/merchant/login" class="btn btn-volt">Start building</a>
-        <a href="/contact?type=sales" class="btn btn-ghost">Talk to sales</a>
-      </div>
-    </div>
-  </section>
+<section class="wrap pt-28 max-w-[860px]"><h2 class="h2">Questions people ask</h2><div class="mt-8">
+<details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Who pays the fees?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You choose for each event. Buyers can pay them on top of your price, as one booking fee line, and you receive your full ticket price. Or you pay them, and buyers see only the price you set.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Are there other payment costs?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Stripe takes its own fee from every payment: <span data-price="card.fee">3% + RM 1.00</span> for a Malaysian card, and 1% more for a foreign one. If buyers cover the fees, the booking fee includes it.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>When do I get my money?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Straight away. Buyers pay into your own Stripe account, not ours. Stripe then sends it to your bank by itself. The first time usually takes about a week.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>What happens after <span data-price="free.limit">100</span> tickets on Free?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Sales pause until you move to Premium. Everything already sold keeps working at the gate.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>How does paying yearly work?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You pay <span data-price="premium.year_total">RM 1,080</span> once, which is <span data-price="premium.year">RM 90</span> a month and <span data-price="premium.save">RM 108</span> less than paying monthly.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Can I stop Premium?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Yes, whenever you like. You keep it until the end of the month or year you paid for, then return to Free.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Who deals with refunds and payment disputes?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You do, because buyers pay you. Refunds take one press here. Disputes are answered in your Stripe account, and we email you the moment one opens. ENTRA gives back its fee when you refund someone. Stripe keeps its own.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Do buyers need an account?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">No. An email address is enough. The tickets and the receipt go there.</p></details></div></section>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav('pricing');
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

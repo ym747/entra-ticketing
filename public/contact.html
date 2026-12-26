@@ -2,221 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Contact — ENTRA</title>
-  <meta name="description" content="Talk to ENTRA about volume pricing, white-label roadmap access, pilot slots, event-day support, or partnerships. We reply within one business day."/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Contact ENTRA</title>
+  <meta name="description" content="Talk to sales about volume pricing, get help with your account or tickets, or work with us."/>
+  <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = { theme: { extend: {
-      colors: { ink:'#07040F', ink2:'#0D0821', midnight:'#120B3A', volt:'#E8FF5A', lavender:'#B9B2F0', signal:'#FF4F5E' },
-      fontFamily: { sans: ['Space Grotesk','ui-sans-serif','system-ui'] }
-    }}};
-  </script>
-  <link rel="stylesheet" href="/assets/theme.css"/>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-  <script src="/assets/config.js"></script>
-  <script src="/assets/entra.js"></script>
+  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <link rel="canonical" href="https://entra.sbs/contact"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:site_name" content="ENTRA"/>
+  <meta property="og:title" content="Contact ENTRA"/>
+  <meta property="og:description" content="Talk to sales about volume pricing, get help with your account or tickets, or work with us."/>
+  <meta property="og:url" content="https://entra.sbs/contact"/>
+  <meta property="og:image" content="https://entra.sbs/assets/og.png"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="/assets/site.css"/>
+  <script src="/assets/vendor/supabase.js" defer></script>
+  <script src="/assets/env.js" defer></script>
+  <script src="/assets/entra.js" defer></script>
+  <script src="/assets/pages/contact.js" defer></script>
 </head>
-<body class="bg-ink text-[#EFEDFA] min-h-screen flex flex-col">
+<body data-nav="contact">
 <div id="nav"></div>
-
-<main class="flex-1">
-
-  <!-- Hero with tabs -->
-  <section class="hero-grid border-b border-white/10">
-    <div class="max-w-6xl mx-auto px-5 pt-16 pb-12 sm:pt-20">
-      <div class="chip mb-6">Contact</div>
-      <div class="flex flex-wrap gap-2" id="ct-tabs" role="tablist" aria-label="Contact type">
-        <button type="button" data-tab="sales" aria-pressed="true"
-          class="inline-flex items-center px-5 py-2.5 rounded-full border border-volt text-volt bg-volt/10 text-[14px] font-semibold transition-colors">Sales</button>
-        <button type="button" data-tab="support" aria-pressed="false"
-          class="inline-flex items-center px-5 py-2.5 rounded-full border border-white/10 text-lavender text-[14px] font-semibold transition-colors hover:text-white hover:border-white/30">Support</button>
-        <button type="button" data-tab="partnership" aria-pressed="false"
-          class="inline-flex items-center px-5 py-2.5 rounded-full border border-white/10 text-lavender text-[14px] font-semibold transition-colors hover:text-white hover:border-white/30">Partnership</button>
-        <button type="button" data-tab="other" aria-pressed="false"
-          class="inline-flex items-center px-5 py-2.5 rounded-full border border-white/10 text-lavender text-[14px] font-semibold transition-colors hover:text-white hover:border-white/30">General</button>
-      </div>
-      <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-white text-balance mt-8" id="ct-heading">Talk to sales</h1>
-      <p class="mt-4 text-[17px] sm:text-[18px] text-lavender leading-relaxed max-w-2xl" id="ct-sub">
-        Volume pricing, white-label roadmap, and pilot slots.
-      </p>
-    </div>
-  </section>
-
-  <!-- Form + side column -->
-  <section class="max-w-6xl mx-auto px-5 py-14 pb-20">
-    <div class="grid lg:grid-cols-3 gap-6 items-start">
-
-      <div class="lg:col-span-2" id="ct-form-zone">
-        <form class="card p-7 sm:p-9 max-w-2xl" id="ct-form" novalidate>
-          <div class="grid sm:grid-cols-2 gap-5">
-            <div>
-              <label class="label" for="ct-name">Full name *</label>
-              <input class="input" id="ct-name" maxlength="120" autocomplete="name" placeholder="Aisyah Rahman"/>
-            </div>
-            <div>
-              <label class="label" for="ct-email">Work email *</label>
-              <input class="input" id="ct-email" type="email" maxlength="160" autocomplete="email" placeholder="you@company.com"/>
-            </div>
-            <div>
-              <label class="label" for="ct-company">Company / organization</label>
-              <input class="input" id="ct-company" maxlength="160" autocomplete="organization" placeholder="Acme Events Sdn Bhd"/>
-            </div>
-            <div>
-              <label class="label" for="ct-industry">Industry</label>
-              <select class="select" id="ct-industry">
-                <option value="">Select an industry</option>
-              </select>
-            </div>
-            <div class="sm:col-span-2">
-              <label class="label" for="ct-tickets">Estimated monthly tickets</label>
-              <select class="select" id="ct-tickets">
-                <option value="">Select a range</option>
-                <option value="1–100">1–100</option>
-                <option value="101–500">101–500</option>
-                <option value="501–2,000">501–2,000</option>
-                <option value="2,001–10,000">2,001–10,000</option>
-                <option value="10,000+">10,000+</option>
-              </select>
-            </div>
-            <div class="sm:col-span-2">
-              <label class="label" for="ct-message">Message *</label>
-              <textarea class="input" id="ct-message" rows="5" maxlength="4000"
-                placeholder="Tell us about your events — dates, venues, expected door count, and what you plan to sell."></textarea>
-            </div>
-          </div>
-          <input type="text" name="honeypot" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true"/>
-          <div class="mt-7 flex flex-wrap items-center gap-4">
-            <button type="submit" class="btn btn-volt w-full sm:w-auto" id="ct-submit">Send message</button>
-            <p class="text-[12.5px] text-lavender/60">We reply within one business day.</p>
-          </div>
-        </form>
-      </div>
-
-      <aside class="card p-6 lg:sticky lg:top-24">
-        <h2 class="text-[16px] font-bold text-white">While you wait</h2>
-        <div class="grid gap-3 mt-4 text-[14.5px]">
-          <a class="text-lavender hover:text-volt no-underline transition-colors" href="/#waitlist">Register interest for the pilot</a>
-          <a class="text-lavender hover:text-volt no-underline transition-colors" href="/">Read the roadmap</a>
-          <a class="text-lavender hover:text-volt no-underline transition-colors" href="/legal">Legal &amp; agreements</a>
-        </div>
-      </aside>
-    </div>
-  </section>
+<main id="main">
+<section class="wrap pt-16"><h1 class="h1" id="c-title">Talk to sales</h1><p class="lead mt-4 max-w-[52ch]" id="c-lead"></p>
+  <div class="seg mt-8" id="c-tabs" role="tablist" aria-label="What is this about?"><button type="button" role="tab" data-type="sales">Sales</button><button type="button" role="tab" data-type="support">Help</button><button type="button" role="tab" data-type="partnership">Partnership</button><button type="button" role="tab" data-type="other">Something else</button></div>
+  <div class="grid lg:grid-cols-[1.5fr_1fr] gap-14 mt-9"><div id="c-zone"></div>
+    <aside class="grid gap-7 content-start text-[15.5px]" id="c-side"></aside></div></section>
 </main>
-
 <div id="footer"></div>
-
-<script>
-  ENTRA.mountNav('contact');
-
-  (function () {
-    var TABS = {
-      sales: { heading: 'Talk to sales', sub: 'Volume pricing, white-label roadmap, and pilot slots.' },
-      support: { heading: 'Get support', sub: 'Event-day issues get priority — include your event date.' },
-      partnership: { heading: 'Partnerships', sub: 'Integrations, venues, promoters, and resellers.' },
-      other: { heading: 'General enquiry', sub: 'Anything else — we read everything.' }
-    };
-    var ACTIVE_CLS = 'inline-flex items-center px-5 py-2.5 rounded-full border border-volt text-volt bg-volt/10 text-[14px] font-semibold transition-colors';
-    var IDLE_CLS = 'inline-flex items-center px-5 py-2.5 rounded-full border border-white/10 text-lavender text-[14px] font-semibold transition-colors hover:text-white hover:border-white/30';
-
-    var currentTab = 'sales';
-    var fromUrl = ENTRA.qs('type');
-    if (fromUrl && TABS[String(fromUrl).toLowerCase()]) currentTab = String(fromUrl).toLowerCase();
-
-    function setTab(key) {
-      currentTab = TABS[key] ? key : 'sales';
-      var btns = document.querySelectorAll('#ct-tabs [data-tab]');
-      for (var i = 0; i < btns.length; i++) {
-        var isActive = btns[i].getAttribute('data-tab') === currentTab;
-        btns[i].className = isActive ? ACTIVE_CLS : IDLE_CLS;
-        btns[i].setAttribute('aria-pressed', isActive ? 'true' : 'false');
-      }
-      document.getElementById('ct-heading').textContent = TABS[currentTab].heading;
-      document.getElementById('ct-sub').textContent = TABS[currentTab].sub;
-    }
-
-    var btns = document.querySelectorAll('#ct-tabs [data-tab]');
-    for (var j = 0; j < btns.length; j++) {
-      btns[j].addEventListener('click', function () {
-        setTab(this.getAttribute('data-tab'));
-      });
-    }
-    setTab(currentTab);
-
-    // Populate the industry select from the shared runtime constant.
-    var industrySel = document.getElementById('ct-industry');
-    ENTRA.INDUSTRIES.forEach(function (name) {
-      var opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      industrySel.appendChild(opt);
-    });
-
-    var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-    document.getElementById('ct-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var nameEl = document.getElementById('ct-name');
-      var emailEl = document.getElementById('ct-email');
-      var messageEl = document.getElementById('ct-message');
-
-      var name = nameEl.value.trim();
-      var email = emailEl.value.trim();
-      var message = messageEl.value.trim();
-
-      if (!name) {
-        ENTRA.toast('Please enter your full name.', 'signal');
-        nameEl.focus();
-        return;
-      }
-      if (!EMAIL_RE.test(email)) {
-        ENTRA.toast('Please enter a valid work email.', 'signal');
-        emailEl.focus();
-        return;
-      }
-      if (!message) {
-        ENTRA.toast('Please add a short message so we can help.', 'signal');
-        messageEl.focus();
-        return;
-      }
-
-      var btn = document.getElementById('ct-submit');
-      btn.disabled = true;
-      btn.textContent = 'Sending…';
-
-      try {
-        await ENTRA.api('public?action=submit-inquiry', {
-          method: 'POST',
-          body: {
-            inquiry_type: currentTab,
-            full_name: name,
-            email: email,
-            company_name: document.getElementById('ct-company').value.trim() || null,
-            industry: industrySel.value || null,
-            estimated_monthly_tickets: document.getElementById('ct-tickets').value || null,
-            message: message,
-            honeypot: document.querySelector('#ct-form [name=honeypot]').value
-          }
-        });
-
-        document.getElementById('ct-form-zone').innerHTML =
-          '<div class="max-w-2xl border border-volt/40 bg-volt/10 rounded-2xl p-8 sm:p-10 fade-up">' +
-          '  <h2 class="text-[22px] font-bold text-volt">Message received.</h2>' +
-          '  <p class="text-lavender text-[15px] leading-relaxed mt-3">We reply within one business day. Event-day support requests are prioritized.</p>' +
-          '</div>';
-        ENTRA.toast('Message sent.', 'volt');
-      } catch (err) {
-        ENTRA.toast(err.message || 'Could not send your message. Please try again.', 'signal');
-        btn.disabled = false;
-        btn.textContent = 'Send message';
-      }
-    });
-  })();
-</script>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

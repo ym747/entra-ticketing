@@ -1,326 +1,287 @@
 // ============================================================
-// ENTRA — api/admin.js
-// Super Admin endpoints (ADMIN_EMAILS + bearer session; every
-// action is audit-logged to public.admin_logs):
-//   GET  ?action=overview                       KPIs + recent orders
-//   GET  ?action=inquiries[&type=&status=]      inbox
-//   GET  ?action=order-tickets&order_id=        tickets of an order
-//   POST ?action=send-email                     reply to an inquiry
-//   POST ?action=refund-order                   Stripe refund + void
-//   POST ?action=resend-ticket                  re-deliver ticket email
-//   POST ?action=toggle-event                   live/paused/hidden/...
-//   POST ?action=update-org                     fee/approval/suspend
-//   POST ?action=stripe-status                  sync a Connect account
-//   POST ?action=update-inquiry                 new/contacted/closed
-//   POST ?action=approve-merchant               approval gate + email
+// ENTRA: api/admin.js  (your company only)
+// Needs: email on ADMIN_EMAILS + 2FA. Every change is logged.
 // ============================================================
-const {
-  supabaseAdmin, stripeClient, resendClient, ok, err, allowCors,
-  readJson, APP_URL,
-} = require('../lib/server');
+const { APP_URL, EMAIL_RE, UUID_RE, ok, err, allowCors, supabaseAdmin, stripeClient, stripeMode, resendClient, readJson, one, many, failure } = require('../lib/server');
 const { requireAdmin, logAdminAction } = require('../lib/admin-auth');
-const { ticketEmail, merchantApprovedEmail, qrAttachments } = require('../lib/email-templates');
+const { ticketsOf } = require('../lib/events');
+const { refundOrder } = require('../lib/orders');
+const { syncAccount, holdPayouts } = require('../lib/connect');
+const { stopSubscription } = require('../lib/billing');
+const { hookState, install } = require('../lib/webhooks');
+const { sendEmail, sendTickets, buildApproved, retryEmails, T } = require('../lib/email');
+
+const FEATURES = ['scanner', 'venues', 'seats', 'free_tickets', 'staff', 'analytics', 'reports', 'promo_codes'];
+const int = (v, lo, hi) => { const n = Math.round(Number(v)); return v !== '' && v != null && Number.isInteger(n) && n >= lo && n <= hi ? n : null; };
+const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n) || null;
 
 module.exports = async (req, res) => {
   if (allowCors(req, res)) return;
-  const supabase = supabaseAdmin();
-  const action = req.query.action;
-
+  const action = String(req.query.action || '');
+  const GET = req.method === 'GET', POST = req.method === 'POST';
   try {
+    const supabase = supabaseAdmin();
     const admin = await requireAdmin(req, res, supabase);
     if (!admin) return;
-    const adminEmail = admin.email.toLowerCase();
+    const me = admin.email.toLowerCase();
+    const body = POST ? await readJson(req) : {};
+    const log = (what, type, id, meta) => logAdminAction(supabase, me, what, type, id, meta);
+    const find = async (table, id, cols = '*') => (UUID_RE.test(String(id || '')) ? one(await supabase.from(table).select(cols).eq('id', id)) : null);
 
-    // ---------------- overview ----------------
-    if (req.method === 'GET' && action === 'overview') {
-      const { data: orders } = await supabase
-        .from('orders')
-        .select('id, status, subtotal_cents, fee_cents, total_cents, buyer_email, created_at, events (title, slug)')
-        .order('created_at', { ascending: false })
-        .limit(500);
-      const all = orders || [];
-      const paid = all.filter((o) => o.status === 'paid');
-      const gross = paid.reduce((s, o) => s + o.total_cents, 0);
-      const fees = paid.reduce((s, o) => s + o.fee_cents, 0);
-      const reserves = paid.reduce((s, o) => s + o.subtotal_cents, 0);
-
-      const { count: merchants } = await supabase.from('organizations').select('id', { count: 'exact', head: true });
-      const { count: approved } = await supabase.from('organizations').select('id', { count: 'exact', head: true }).eq('approval_status', 'approved');
-      const { count: liveEvents } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('status', 'live');
-      const { count: openInquiries } = await supabase.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'new');
-      const { count: ticketsIssued } = await supabase.from('tickets').select('id', { count: 'exact', head: true });
-      const { count: checkedIn } = await supabase.from('tickets').select('id', { count: 'exact', head: true }).eq('checked_in', true);
-
-      return ok(res, {
-        kpis: {
-          gross_volume_cents: gross,
-          platform_fees_cents: fees,
-          organizer_reserves_cents: reserves,
-          paid_orders: paid.length,
-          held_orders: all.filter((o) => o.status === 'held').length,
-          refunded_orders: all.filter((o) => o.status === 'refunded').length,
-          merchants: merchants || 0,
-          approved_merchants: approved || 0,
-          live_events: liveEvents || 0,
-          open_inquiries: openInquiries || 0,
-          tickets_issued: ticketsIssued || 0,
-          tickets_checked_in: checkedIn || 0,
-        },
-        recent_orders: all.slice(0, 12),
-      });
+    if (GET && action === 'overview') {
+      const { data, error } = await supabase.rpc('admin_overview');
+      if (error) throw error;
+      return ok(res, { kpis: data, recent_orders: many(await supabase.from('orders').select('id, kind, status, dispute_status, total_cents, buyer_email, created_at, events (title)').in('status', ['paid', 'refunded']).order('created_at', { ascending: false }).limit(12)) });
     }
 
-    // ---------------- inquiries inbox ----------------
-    if (req.method === 'GET' && action === 'inquiries') {
-      let query = supabase.from('inquiries').select('*').order('created_at', { ascending: false }).limit(200);
-      const type = req.query.type;
-      const status = req.query.status;
-      if (type && type !== 'all') query = query.eq('inquiry_type', type);
-      if (status && status !== 'all') query = query.eq('status', status);
-      const { data } = await query;
-      return ok(res, { inquiries: data || [] });
+    // ---------- orders ----------
+    if (GET && action === 'orders') {
+      let q = supabase.from('orders').select('id, status, buyer_email, buyer_ip, admissions, subtotal_cents, discount_cents, buyer_fee_cents, fee_cents, processing_cents, total_cents, kind, receipt_no, dispute_status, refund_problem, created_at, events (title, organizations (name))').order('created_at', { ascending: false }).limit(300);
+      if (req.query.status && req.query.status !== 'all') q = q.eq('status', String(req.query.status));
+      if (req.query.q) q = q.ilike('buyer_email', `%${String(req.query.q).slice(0, 80).replace(/[%_\\]/g, '\\$&')}%`);
+      return ok(res, { orders: many(await q) });
     }
-
-    if (req.method === 'POST' && action === 'update-inquiry') {
-      const body = await readJson(req);
-      if (!['new', 'contacted', 'closed'].includes(body.status)) {
-        return err(res, 400, 'bad_status', 'Unknown inquiry status.');
-      }
-      const { data, error } = await supabase
-        .from('inquiries').update({ status: body.status }).eq('id', String(body.id || '')).select('*').limit(1);
-      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Inquiry not found.');
-      await logAdminAction(supabase, adminEmail, 'update_inquiry', 'inquiry', body.id, { status: body.status });
-      return ok(res, { inquiry: data[0] });
-    }
-
-    // ---------------- reply by email ----------------
-    if (req.method === 'POST' && action === 'send-email') {
-      const body = await readJson(req);
-      const to = String(body.to || '').trim();
-      const subject = String(body.subject || '').slice(0, 200);
-      const message = String(body.message || '').slice(0, 20000);
-      if (!to || !subject || !message) return err(res, 400, 'bad_request', 'To, subject and message are required.');
-
-      const resend = resendClient();
-      const EMAIL_FROM = process.env.EMAIL_FROM;
-      if (!resend || !EMAIL_FROM) return err(res, 500, 'email_unconfigured', 'RESEND_API_KEY / EMAIL_FROM missing.');
-      await resend.emails.send({ from: EMAIL_FROM, to, subject, text: message });
-      await logAdminAction(supabase, adminEmail, 'send_email', 'email', to, { subject });
-      return ok(res, { sent: true });
-    }
-
-    // ---------------- organizations directory (Merchants tab) ----------------
-    if (req.method === 'GET' && action === 'organizations') {
-      const { data: orgs } = await supabase
-        .from('organizations').select('*').order('created_at', { ascending: false }).limit(200);
-      let emailById = {};
-      try {
-        const { data: users } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-        emailById = Object.fromEntries(((users && users.users) || []).map((u) => [u.id, u.email]));
-      } catch (e) { /* auth admin list unavailable */ }
-      return ok(res, {
-        organizations: (orgs || []).map((o) => ({ ...o, owner_email: emailById[o.owner_user_id] || null })),
-      });
-    }
-
-    // ---------------- events directory (Events tab) ----------------
-    if (req.method === 'GET' && action === 'events') {
-      const { data: events } = await supabase
-        .from('events').select('*, organizations (name)').order('created_at', { ascending: false }).limit(300);
-      return ok(res, { events: events || [] });
-    }
-
-    // ---------------- audit log ----------------
-    if (req.method === 'GET' && action === 'logs') {
-      const { data: logs } = await supabase
-        .from('admin_logs').select('*').order('created_at', { ascending: false }).limit(200);
-      return ok(res, { logs: logs || [] });
-    }
-
-    // ---------------- orders directory (Orders tab) ----------------
-    if (req.method === 'GET' && action === 'orders') {
-      let query = supabase
-        .from('orders')
-        .select('id, status, buyer_email, buyer_ip, subtotal_cents, fee_cents, total_cents, stripe_payment_intent_id, created_at, events (title, slug, tiers, combos)')
-        .order('created_at', { ascending: false })
-        .limit(300);
-      if (req.query.status && req.query.status !== 'all') query = query.eq('status', req.query.status);
-      const { data: orders } = await query;
-      return ok(res, { orders: orders || [] });
-    }
-
-    // ---------------- order tickets ----------------
-    if (req.method === 'GET' && action === 'order-tickets') {
-      const orderId = String(req.query.order_id || '');
-      const { data: order } = await supabase
-        .from('orders').select('*, events (title)').eq('id', orderId).limit(1);
-      if (!order || !order[0]) return err(res, 404, 'not_found', 'Order not found.');
-      const { data: tickets } = await supabase
-        .from('tickets').select('id, tier_id, seat_label, qr_hash, status, checked_in, used_at')
-        .eq('order_id', orderId).order('created_at');
-      return ok(res, { order: order[0], tickets: tickets || [] });
-    }
-
-    // ---------------- refund ----------------
-    if (req.method === 'POST' && action === 'refund-order') {
-      const body = await readJson(req);
-      const orderId = String(body.order_id || '');
-      const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
-      const order = found && found[0];
+    if (GET && action === 'order-tickets') {
+      const order = await find('orders', req.query.order_id, 'id, status, buyer_email, total_cents, events (title)');
       if (!order) return err(res, 404, 'not_found', 'Order not found.');
-      if (order.status === 'refunded') return err(res, 400, 'already_refunded', 'Order already refunded.');
-
-      const stripe = stripeClient();
-      let refund = null;
-      if (order.stripe_payment_intent_id) {
-        refund = await stripe.refunds.create({
-          payment_intent: order.stripe_payment_intent_id,
-          metadata: { order_id: orderId, by: adminEmail },
-        });
-      }
-      await supabase.from('orders').update({ status: 'refunded' }).eq('id', orderId);
-      await supabase.from('tickets').update({ status: 'void' }).eq('order_id', orderId);
-      await logAdminAction(supabase, adminEmail, 'refund_order', 'order', orderId, {
-        refund_id: refund ? refund.id : null,
-        amount_cents: order.total_cents,
-      });
-      return ok(res, { refunded: true, refund_id: refund ? refund.id : null });
+      return ok(res, { order, tickets: (await ticketsOf(supabase, order.id)).map(({ qr_hash, ...t }) => t) });
     }
-
-    // ---------------- resend ticket email ----------------
-    if (req.method === 'POST' && action === 'resend-ticket') {
-      const body = await readJson(req);
-      const orderId = String(body.order_id || '');
-      const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
-      const order = found && found[0];
-      if (!order || order.status !== 'paid') return err(res, 404, 'not_found', 'Paid order not found.');
-
-      const { data: ev } = await supabase.from('events').select('*').eq('id', order.event_id).limit(1);
-      const event = (ev && ev[0]) || {};
-      const { data: tks } = await supabase.from('tickets').select('*').eq('order_id', orderId).order('created_at');
-      const skus = [...(event.tiers || []), ...(event.combos || [])];
-      const tickets = (tks || []).map((t) => ({
-        ...t,
-        tier_name: (skus.find((s) => s.id === t.tier_id) || {}).name || 'Admission',
-        code: String(t.qr_hash).slice(0, 8).toUpperCase(),
-      }));
-
-      const resend = resendClient();
-      const EMAIL_FROM = process.env.EMAIL_FROM;
-      if (!resend || !EMAIL_FROM) return err(res, 500, 'email_unconfigured', 'RESEND_API_KEY / EMAIL_FROM missing.');
-      await resend.emails.send({
-        from: EMAIL_FROM,
-        to: order.buyer_email,
-        subject: `Your tickets — ${event.title || 'ENTRA event'}`,
-        html: ticketEmail({ order, event, tickets, appUrl: APP_URL }),
-        attachments: await qrAttachments(tickets),
-      });
-      await logAdminAction(supabase, adminEmail, 'resend_ticket', 'order', orderId, { to: order.buyer_email });
+    if (POST && ['refund-order', 'resend-ticket'].includes(action)) {
+      const o = await find('orders', body.order_id, '*, events (*)');
+      if (!o || o.status !== 'paid') return err(res, 409, 'not_paid', 'This order is not active.');
+      if (action === 'refund-order') { const r = await refundOrder(supabase, o, me); await log('refund_order', 'order', o.id, { ...r, amount_cents: o.total_cents }); return ok(res, r); }
+      if (!(await sendTickets(supabase, o, true))) return err(res, 502, 'email_failed', 'Resend refused the email. See the Emails tab.');
+      await log('resend_ticket', 'order', o.id, { to: o.buyer_email });
       return ok(res, { sent: true });
     }
 
-    // ---------------- event moderation ----------------
-    if (req.method === 'POST' && action === 'toggle-event') {
-      const body = await readJson(req);
-      const status = String(body.status || '');
-      if (!['draft', 'pending_review', 'live', 'paused', 'hidden'].includes(status)) {
-        return err(res, 400, 'bad_status', 'Unknown status.');
-      }
-      const { data, error } = await supabase
-        .from('events').update({ status }).eq('id', String(body.event_id || '')).select('id, title, status').limit(1);
-      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Event not found.');
-      await logAdminAction(supabase, adminEmail, 'toggle_event', 'event', body.event_id, { to: status });
-      return ok(res, { event: data[0] });
+    // ---------- merchants ----------
+    if (GET && action === 'organizations') {
+      const orgs = many(await supabase.from('organizations').select('*, plans (name, features, fee_bps, fee_fixed_cents, ticket_limit)').order('created_at', { ascending: false }).limit(500));
+      return ok(res, { organizations: orgs, plans: many(await supabase.from('plans').select('*').order('monthly_price_cents')), features: FEATURES });
     }
-
-    // ---------------- organization control ----------------
-    if (req.method === 'POST' && action === 'update-org') {
-      const body = await readJson(req);
+    if (POST && action === 'update-org') {
+      const org = await find('organizations', body.org_id);
+      if (!org) return err(res, 404, 'not_found', 'Merchant not found.');
       const patch = {};
-      if (body.fee_bps !== undefined) {
-        const bps = Math.round(Number(body.fee_bps));
-        if (!Number.isInteger(bps) || bps < 0 || bps > 2000) return err(res, 400, 'bad_fee', 'Fee must be 0-2000 bps.');
-        patch.fee_bps = bps;
+      if (body.plan_id !== undefined) {
+        if (!['free', 'premium', 'enterprise'].includes(body.plan_id)) return err(res, 400, 'bad_plan', 'Unknown plan.');
+        // Someone who pays through Stripe is not charged again. Going to Free, they keep Premium until the paid period ends.
+        if (org.stripe_subscription_id && body.plan_id !== 'premium') { await stopSubscription(org); patch.plan_status = 'ending'; }
+        if (!(org.stripe_subscription_id && body.plan_id === 'free')) patch.plan_id = body.plan_id;
       }
-      if (body.approval_status !== undefined) {
-        if (!['pending', 'approved', 'suspended'].includes(body.approval_status)) {
-          return err(res, 400, 'bad_status', 'Unknown approval status.');
-        }
-        patch.approval_status = body.approval_status;
-      }
+      if (body.custom_fee_bps !== undefined) patch.custom_fee_bps = int(body.custom_fee_bps, 0, 5000);
+      if (body.custom_fee_fixed_cents !== undefined) patch.custom_fee_fixed_cents = int(body.custom_fee_fixed_cents, 0, 5000);
+      if (body.custom_ticket_limit !== undefined) patch.custom_ticket_limit = int(body.custom_ticket_limit, -1, 100000000);
+      if (body.feature_overrides !== undefined) patch.feature_overrides = Object.fromEntries(Object.entries(body.feature_overrides || {}).filter(([k, v]) => FEATURES.includes(k) && typeof v === 'boolean'));
       if (body.is_suspended !== undefined) patch.is_suspended = !!body.is_suspended;
       if (body.identity_status !== undefined) {
-        if (!['unverified', 'processing', 'verified', 'requires_input'].includes(body.identity_status)) {
-          return err(res, 400, 'bad_status', 'Unknown identity status.');
-        }
+        if (!['unverified', 'processing', 'verified', 'requires_input'].includes(body.identity_status)) return err(res, 400, 'bad_status', 'Unknown identity status.');
         patch.identity_status = body.identity_status;
       }
-      if (!Object.keys(patch).length) return err(res, 400, 'nothing_to_update', 'No changes provided.');
-
-      const { data, error } = await supabase
-        .from('organizations').update(patch).eq('id', String(body.org_id || '')).select('*').limit(1);
-      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Organization not found.');
-      await logAdminAction(supabase, adminEmail, 'update_org', 'organization', body.org_id, patch);
-      return ok(res, { org: data[0] });
-    }
-
-    // ---------------- Stripe status sync ----------------
-    if (req.method === 'POST' && action === 'stripe-status') {
-      const body = await readJson(req);
-      const { data: found } = await supabase.from('organizations').select('*').eq('id', String(body.org_id || '')).limit(1);
-      const org = found && found[0];
-      if (!org) return err(res, 404, 'not_found', 'Organization not found.');
-      if (!org.stripe_account_id) return ok(res, { org, synced: false, note: 'No Stripe account yet.' });
-
-      const stripe = stripeClient();
-      const account = await stripe.accounts.retrieve(org.stripe_account_id);
-      const patch = {
-        stripe_charges_enabled: !!account.charges_enabled,
-        stripe_payouts_enabled: !!account.payouts_enabled,
-      };
-      const { data: updated } = await supabase.from('organizations').update(patch).eq('id', org.id).select('*').limit(1);
-      await logAdminAction(supabase, adminEmail, 'stripe_status', 'organization', org.id, patch);
-      return ok(res, { org: updated[0], synced: true });
-    }
-
-    // ---------------- approve merchant ----------------
-    if (req.method === 'POST' && action === 'approve-merchant') {
-      const body = await readJson(req);
-      const { data, error } = await supabase
-        .from('organizations')
-        .update({ approval_status: 'approved', is_suspended: false })
-        .eq('id', String(body.org_id || ''))
-        .select('*')
-        .limit(1);
-      if (error || !data || !data[0]) return err(res, 404, 'not_found', 'Organization not found.');
-      await logAdminAction(supabase, adminEmail, 'approve_merchant', 'organization', body.org_id, {});
-
-      try {
-        const { data: owner } = await supabase
-          .from('organizations').select('owner_user_id').eq('id', body.org_id).limit(1);
-        if (owner && owner[0] && owner[0].owner_user_id) {
-          const { data: users } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-          const u = (users && users.users || []).find((x) => x.id === owner[0].owner_user_id);
-          const resend = resendClient();
-          const EMAIL_FROM = process.env.EMAIL_FROM;
-          if (u && resend && EMAIL_FROM) {
-            await resend.emails.send({
-              from: EMAIL_FROM,
-              to: u.email,
-              subject: 'Your ENTRA organizer account is approved',
-              html: merchantApprovedEmail({ org: data[0], appUrl: APP_URL }),
-            });
-          }
-        }
-      } catch (e) {
-        console.error('[entra] approve email failed:', e.message);
+      if (!Object.keys(patch).length) return err(res, 400, 'nothing', 'Nothing to change.');
+      const saved = one(await supabase.from('organizations').update(patch).eq('id', org.id).select('*'));
+      await log('update_org', 'organization', org.id, patch);
+      if (patch.is_suspended === true && !org.is_suspended) {
+        if (org.owner_email) await sendEmail(supabase, { kind: 'merchant_suspended', from: 'merchant', to: org.owner_email, ref_id: org.id, build: () => ({ subject: 'Your ENTRA account is paused', html: T.merchantSuspendedEmail({ org }) }) });
       }
-      return ok(res, { org: data[0] });
+      return ok(res, { org: saved });
+    }
+    if (POST && action === 'approve-merchant') {
+      const org = await find('organizations', body.org_id);
+      if (!org) return err(res, 404, 'not_found', 'Merchant not found.');
+      const missing = [!org.tos_accepted_at && 'terms not accepted', !org.stripe_charges_enabled && 'Stripe not connected', org.identity_status !== 'verified' && 'identity not verified'].filter(Boolean);
+      if (missing.length && !str(body.reason, 300)) return err(res, 409, 'checks_missing', `Still missing: ${missing.join(', ')}. Give a reason to approve anyway.`);
+      const saved = one(await supabase.from('organizations').update({ approval_status: 'approved', is_suspended: false, approved_at: new Date().toISOString() }).eq('id', org.id).select('*'));
+      await log('approve_merchant', 'organization', org.id, { missing, reason: str(body.reason, 300) });
+      if (org.owner_email) await sendEmail(supabase, { kind: 'merchant_approved', from: 'merchant', to: org.owner_email, ref_id: org.id, dedupe: `approved:${org.id}`, build: () => buildApproved(supabase, org.id) });
+      return ok(res, { org: saved });
+    }
+    // For someone who lost their phone. Check who they are first: this removes
+    // their second lock, and they set up a new code app at the next sign-in.
+    if (POST && action === 'reset-2fa') {
+      const org = await find('organizations', body.org_id);
+      if (!org || !org.owner_user_id) return err(res, 404, 'not_found', 'Merchant not found.');
+      if (!str(body.reason, 300)) return err(res, 400, 'reason', 'Write down how you checked it is really them.');
+      const { data, error } = await supabase.auth.admin.mfa.listFactors({ userId: org.owner_user_id });
+      if (error) throw error;
+      for (const f of data.factors || []) { const r = await supabase.auth.admin.mfa.deleteFactor({ id: f.id, userId: org.owner_user_id }); if (r.error) throw r.error; }
+      await log('reset_2fa', 'organization', org.id, { removed: (data.factors || []).length, reason: str(body.reason, 300) });
+      return ok(res, { removed: (data.factors || []).length });
+    }
+    if (POST && action === 'stripe-status') {
+      const org = await find('organizations', body.org_id);
+      if (!org || !org.stripe_account_id) return err(res, 404, 'not_found', 'No Stripe account yet.');
+      const r = await syncAccount(supabase, org);
+      const now = { stripe_charges_enabled: r.org.stripe_charges_enabled, stripe_payouts_enabled: r.org.stripe_payouts_enabled, needs: r.needs.length, blocked: r.blocked };
+      await log('stripe_status', 'organization', org.id, now);
+      return ok(res, now);
+    }
+    if (POST && action === 'payout-hold') {
+      const org = await find('organizations', body.org_id);
+      if (!org || !org.stripe_account_id) return err(res, 404, 'not_found', 'No Stripe account yet.');
+      if (!str(body.reason, 300)) return err(res, 400, 'reason', 'Write down why.');
+      await holdPayouts(org, !!body.hold);
+      const { error } = await supabase.from('organizations').update({ payouts_on_hold: !!body.hold }).eq('id', org.id);
+      if (error) throw error;
+      await log(body.hold ? 'hold_payouts' : 'resume_payouts', 'organization', org.id, { reason: str(body.reason, 300) });
+      return ok(res, { on_hold: !!body.hold });
+    }
+
+    // ---------- events ----------
+    if (GET && action === 'events') return ok(res, { events: many(await supabase.from('events').select('id, title, slug, category, event_date, risk_tier, status, organizations (name)').order('created_at', { ascending: false }).limit(300)) });
+    if (POST && action === 'toggle-event') {
+      if (!['live', 'paused', 'hidden'].includes(body.status)) return err(res, 400, 'bad_status', 'Unknown status.');
+      const ev = await find('events', body.event_id, 'id, status');
+      if (!ev || ev.status === 'cancelled') return err(res, 404, 'not_found', 'This event cannot be changed.');
+      await supabase.from('events').update({ status: body.status, ...(body.status === 'live' ? { reviewed_at: new Date().toISOString() } : {}) }).eq('id', ev.id);
+      await log('toggle_event', 'event', ev.id, { from: ev.status, to: body.status });
+      return ok(res, { status: body.status });
+    }
+
+    // ---------- ENTRA's own earnings ----------
+    if (GET && action === 'fees') {
+      const from = new Date(req.query.from || Date.now() - 30 * 86400e3), to = new Date(req.query.to || Date.now());
+      if (Number.isNaN(+from) || Number.isNaN(+to) || from >= to) return err(res, 400, 'bad_dates', 'Choose a valid date range.');
+      const { data, error } = await supabase.rpc('admin_fees', { p_from: from.toISOString(), p_to: to.toISOString() });
+      if (error) throw error;
+      return ok(res, { rows: data });
+    }
+
+    // ---------- plans and prices ----------
+    if (GET && action === 'plans') {
+      const card = one(await supabase.from('system_state').select('value').eq('key', 'card_rate'));
+      return ok(res, { plans: many(await supabase.from('plans').select('*').order('monthly_price_cents')), features: FEATURES, card: card ? card.value : { bps: 300, fixed: 100 } });
+    }
+    if (POST && action === 'save-plan') {
+      const old = ['free', 'premium', 'enterprise'].includes(body.id) ? one(await supabase.from('plans').select('*').eq('id', body.id)) : null;
+      if (!old) return err(res, 404, 'not_found', 'Plan not found.');
+      const row = { fee_bps: int(body.fee_bps, 0, 5000), fee_fixed_cents: int(body.fee_fixed_cents, 0, 5000), ticket_limit: body.ticket_limit === '' || body.ticket_limit == null ? null : int(body.ticket_limit, 1, 100000000),
+        features: Object.fromEntries(FEATURES.map((f) => [f, !!(body.features || {})[f]])) };
+      if (row.fee_bps === null || row.fee_fixed_cents === null || (body.ticket_limit && row.ticket_limit === null)) return err(res, 400, 'bad_numbers', 'Check the fee and the ticket limit.');
+      if (body.id === 'premium') {
+        row.monthly_price_cents = int(body.monthly_price_cents, 200, 10000000); row.yearly_price_cents = int(body.yearly_price_cents, 200, 100000000);
+        if (row.monthly_price_cents === null || row.yearly_price_cents === null) return err(res, 400, 'bad_price', 'Premium needs a monthly and a yearly price of at least RM 2.');
+      }
+      const saved = one(await supabase.from('plans').update(row).eq('id', old.id).select('*'));
+      await log('save_plan', 'plan', null, { plan: old.id, ...Object.fromEntries(Object.keys(row).filter((k) => JSON.stringify(row[k]) !== JSON.stringify(old[k])).map((k) => [k, row[k]])) });
+      return ok(res, { plan: saved });
+    }
+    if (POST && action === 'save-card-rate') {
+      const value = { bps: int(body.bps, 0, 1000), fixed: int(body.fixed, 0, 1000) };
+      if (value.bps === null || value.fixed === null) return err(res, 400, 'bad_numbers', 'Check the card fee.');
+      const { error } = await supabase.from('system_state').upsert({ key: 'card_rate', value, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      await log('save_card_rate', 'setting', null, value);
+      return ok(res, value);
+    }
+
+    // ---------- leads, support, calls ----------
+    if (GET && action === 'inquiries') {
+      let q = supabase.from('inquiries').select('*, call_logs (id, outcome, notes, called_by, created_at)').order('created_at', { ascending: false }).limit(300);
+      if (req.query.group === 'support') q = q.eq('inquiry_type', 'support'); else if (req.query.group === 'leads') q = q.neq('inquiry_type', 'support');
+      if (req.query.status && req.query.status !== 'all') q = q.eq('status', String(req.query.status));
+      return ok(res, { inquiries: many(await q) });
+    }
+    if (POST && action === 'update-inquiry') {
+      const patch = {};
+      if (body.status !== undefined) { if (!['new', 'contacted', 'qualified', 'won', 'lost', 'closed'].includes(body.status)) return err(res, 400, 'bad_status', 'Unknown status.'); patch.status = body.status; }
+      if (body.notes !== undefined) patch.notes = str(body.notes, 4000);
+      if (!(await find('inquiries', body.id, 'id'))) return err(res, 404, 'not_found', 'Message not found.');
+      await supabase.from('inquiries').update(patch).eq('id', body.id);
+      await log('update_inquiry', 'inquiry', body.id, patch);
+      return ok(res, patch);
+    }
+    if (POST && action === 'log-call') {
+      if (!(await find('inquiries', body.inquiry_id, 'id'))) return err(res, 404, 'not_found', 'Lead not found.');
+      const { error } = await supabase.from('call_logs').insert({ inquiry_id: body.inquiry_id, outcome: body.outcome, notes: str(body.notes, 2000), called_by: me });
+      if (error) return err(res, 400, 'bad_outcome', 'Choose how the call went.');
+      await supabase.from('inquiries').update({ status: 'contacted' }).eq('id', body.inquiry_id).eq('status', 'new');
+      await log('log_call', 'inquiry', body.inquiry_id, { outcome: body.outcome });
+      return ok(res, { saved: true });
+    }
+    if (POST && action === 'send-email') {
+      const to = String(body.to || '').trim().toLowerCase(), subject = (str(body.subject, 200) || '').replace(/[\r\n]/g, ' '), message = str(body.message, 20000);
+      if (!EMAIL_RE.test(to) || !subject || !message) return err(res, 400, 'bad_request', 'Fill in the address, subject and message.');
+      if (!(await sendEmail(supabase, { kind: 'reply', from: 'support', to, ref_id: UUID_RE.test(body.inquiry_id || '') ? body.inquiry_id : null, build: () => ({ subject, html: T.plainEmail({ message }) }) }))) return err(res, 502, 'email_failed', 'Resend refused the email. See the Emails tab.');
+      if (UUID_RE.test(body.inquiry_id || '')) await supabase.from('inquiries').update({ status: 'contacted' }).eq('id', body.inquiry_id).eq('status', 'new');
+      await log('send_email', 'email', to, { subject });
+      return ok(res, { sent: true });
+    }
+
+    // ---------- contracts ----------
+    if (GET && action === 'contracts') return ok(res, { contracts: many(await supabase.from('contracts').select('*, organizations (name)').order('created_at', { ascending: false }).limit(200)) });
+    if (POST && action === 'save-contract') {
+      const org = await find('organizations', body.org_id, 'id');
+      if (!org) return err(res, 400, 'no_org', 'Choose the merchant this contract is for.');
+      const model = ['flat', 'volume', 'cost_plus'].includes(body.pricing_model) ? body.pricing_model : 'flat';
+      const bands = (Array.isArray(body.volume_tiers) ? body.volume_tiers : []).slice(0, 10).map((t) => ({ min: int(t.min, 0, 1e9), fee_bps: int(t.fee_bps, 0, 5000), fee_fixed_cents: int(t.fee_fixed_cents, 0, 5000) }));
+      if (model === 'volume' && (!bands.some((b) => b.min === 0) || bands.some((b) => b.min === null || b.fee_bps === null || b.fee_fixed_cents === null))) return err(res, 400, 'bad_bands', 'Fill in every volume band and start the first one at 0 tickets.');
+      const date = (v) => { const d = v ? new Date(v) : null; return d && !Number.isNaN(+d) ? d.toISOString() : null; };
+      const row = { org_id: org.id, title: str(body.title, 160) || 'Enterprise contract', pricing_model: model, fee_bps: int(body.fee_bps, 0, 5000) || 0, fee_fixed_cents: int(body.fee_fixed_cents, 0, 5000) || 0, card_bps: int(body.card_bps, 0, 1000) || 0, card_fixed_cents: int(body.card_fixed_cents, 0, 1000) || 0, volume_tiers: bands, ends_at: date(body.ends_at), notes: str(body.notes, 4000), created_by: me };
+      const c = one(await supabase.from('contracts').insert(row).select('*'));
+      await log('create_contract', 'contract', c.id, { org_id: org.id, model });
+      return ok(res, { contract: c });
+    }
+    if (POST && action === 'contract-status') {
+      const c = await find('contracts', body.id);
+      if (!c || !['active', 'ended'].includes(body.status)) return err(res, 404, 'not_found', 'Contract not found.');
+      if (body.status === 'active') {
+        await supabase.from('contracts').update({ status: 'ended' }).eq('org_id', c.org_id).eq('status', 'active').neq('id', c.id);
+        const org = await find('organizations', c.org_id);
+        if (org) await stopSubscription(org); // a contract replaces Premium, so they are not charged for both
+        await supabase.from('organizations').update({ plan_id: 'enterprise', plan_chosen_at: new Date().toISOString(), ...(org && org.stripe_subscription_id ? { plan_status: 'ending' } : {}) }).eq('id', c.org_id);
+      }
+      const { error } = await supabase.from('contracts').update({ status: body.status }).eq('id', c.id);
+      if (error) throw error;
+      await log('contract_status', 'contract', c.id, { status: body.status });
+      return ok(res, { status: body.status });
+    }
+
+    // ---------- email health, audit ----------
+    if (GET && action === 'emails') return ok(res, { emails: many(await supabase.from('email_outbox').select('id, kind, recipient, status, attempts, last_error, created_at').order('created_at', { ascending: false }).limit(200)) });
+    if (POST && action === 'retry-emails') { const r = await retryEmails(supabase, { force: true }); await log('retry_emails', 'email', null, r); return ok(res, r); }
+    if (GET && action === 'logs') return ok(res, { logs: many(await supabase.from('admin_logs').select('*').order('created_at', { ascending: false }).limit(200)) });
+
+    // ---------- is everything connected? ----------
+    if (POST && action === 'install-webhooks') { const r = await install(supabase); await log('connect_stripe_messages', 'setting', null, { ...r, mode: stripeMode() }); return ok(res, r); }
+    if (GET && action === 'setup') {
+      const E = process.env, has = (k) => !!(E[k] || '').trim(), checks = [];
+      const add = (name, state, detail) => checks.push({ name, state, detail });
+      let address = /^https:\/\//.test(APP_URL) ? ['ok', `APP_URL is ${APP_URL}`] : ['fix', `APP_URL is ${APP_URL}. It has to start with https.`];
+      if (address[0] === 'ok') {
+        // Stripe does not follow a redirect, so its messages would be lost.
+        const r = await fetch(`${APP_URL}/api/config`, { redirect: 'manual', signal: AbortSignal.timeout(4000) }).catch(() => null);
+        if (r && r.status >= 300 && r.status < 400) address = ['fix', `${APP_URL} sends visitors on to ${r.headers.get('location')}. In Vercel > Settings > Domains, make ${new URL(APP_URL).host} the main address.`];
+      }
+      add('Website address', ...address);
+      const live = stripeMode() === 'live';
+      if (stripeMode() === 'off') add('Stripe', 'fix', 'Add STRIPE_SECRET_KEY in Vercel. Start with the test key from your sandbox.');
+      else {
+        try { const a = await stripeClient().accounts.retrieve(); add('Stripe', live ? 'ok' : 'test', live ? `Live mode, charges ${a.charges_enabled ? 'on' : 'off'}` : 'Test mode. No real money moves.'); }
+        catch (e) { add('Stripe', 'fix', e.message); }
+      }
+      const state = Object.fromEntries(many(await supabase.from('system_state').select('*')).map((r) => [r.key, r]));
+      const ready = stripeMode() === 'off' ? {} : await hookState(supabase);
+      const hook = (name, side, row, how) => add(name, !ready[side] ? 'fix' : row ? 'ok' : 'wait', !ready[side] ? 'Press Connect Stripe messages.' : row ? `Last one: ${row.value.type} at ${new Date(row.updated_at).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}` : `None received yet. ${how}`);
+      hook('Ticket payment messages', 'connect', state.stripe_connect_webhook, 'Make a test purchase.');
+      hook('Subscription messages', 'account', state.stripe_webhook, 'Move a test merchant to Premium.');
+      if (!has('RESEND_API_KEY')) add('Email', 'fix', 'Add RESEND_API_KEY in Vercel.');
+      else {
+        try {
+          const r = await resendClient().domains.list();
+          const list = (r.data && (r.data.data || r.data)) || [];
+          const d = Array.isArray(list) ? list.find((x) => x.name === new URL(APP_URL).hostname.replace(/^www\./, '')) : null;
+          if (r.error) add('Email', 'wait', `Key is set. Resend would not list domains (${r.error.message}), which is normal for a sending-only key.`);
+          else add('Email', d && d.status === 'verified' ? 'ok' : 'fix', d ? `Resend domain is ${d.status}` : 'Your domain is not in Resend yet.');
+        } catch (e) { add('Email', 'fix', e.message); }
+      }
+      add('Daily clean-up', !has('CRON_SECRET') ? 'fix' : state.cron ? 'ok' : 'wait', !has('CRON_SECRET') ? 'Add CRON_SECRET in Vercel.' : state.cron ? `Last run ${new Date(state.cron.updated_at).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur' })}` : 'Runs once a day. It has not run yet.');
+      return ok(res, { checks, mode: stripeMode(), hooks: !!(ready.connect && ready.account) });
     }
 
     return err(res, 404, 'unknown_action', 'Unknown action.');
   } catch (e) {
-    console.error('[entra] admin error:', e.message);
-    return err(res, 500, 'server_error', 'Something went wrong. Please try again.');
+    return failure(res, 'admin', action, e);
   }
 };

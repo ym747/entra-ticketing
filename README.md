@@ -1,222 +1,118 @@
-# ENTRA — Ticketing Infrastructure for Live Events
+# ENTRA
 
-`entra.sbs` · Dark ink `#07040F` · Volt `#E8FF5A` · Lavender `#B9B2F0` · Signal `#FF4F5E`
+Ticketing for live events. [entra.sbs](https://entra.sbs)
 
-Tier-1 ticketing SaaS: atomic 10-minute ticket holds, three-layer anti-scalper
-protection, signed single-scan QR tickets, Stripe Connect Destination Charges,
-Resend email delivery, and a Super Admin control center with mandatory TOTP 2FA.
+Three separate areas on one domain, each with its own sign-in:
 
-**Stack:** static HTML5 + Vanilla JS + Tailwind (CDN) · Supabase (Auth + Postgres + Storage + MFA) · Stripe (Connect + Identity + Checkout + Webhooks) · Resend · Vercel serverless (6 functions — half the Hobby limit of 12).
-
----
-
-## Repository layout
-
-```
-entra-ticketing/
-├── vercel.json                    # clean URLs, rewrites, security headers
-├── package.json
-├── .env.example                   # server-side env var names (values live in Vercel only)
-├── lib/                           # shared server helpers (NOT serverless functions)
-│   ├── server.js                  # supabaseAdmin, stripe, resend, ok/err, CORS, RPC mapping
-│   ├── admin-auth.js              # requireAdmin + audit logging
-│   ├── merchant-auth.js           # requireMerchant + org lookup
-│   └── email-templates.js         # branded ticket/inquiry/approval emails + QR PNGs
-├── api/                           # EXACTLY 6 serverless functions
-│   ├── public.js                  # events, event-detail, submit-inquiry, waitlist
-│   ├── checkout.js                # hold-tickets, create-session, release-hold, status
-│   ├── merchant.js                # me, create/update-event, upload, connect, identity
-│   ├── scanner.js                 # verify, checkin, stats
-│   ├── admin.js                   # 15 admin actions (overview→approve-merchant)
-│   └── webhook-stripe.js          # the ONLY place tickets are minted
-├── public/                        # served at entra.sbs/*
-│   ├── index.html                 # landing + auto-gliding roadmap + waitlist
-│   ├── discover.html  event.html  ticket.html  login.html
-│   ├── pricing.html   solutions.html  developers.html  contact.html  legal.html
-│   ├── scanner.html               # mobile gate scanner
-│   ├── merchant/                  # login, onboarding (KYB + Identity + Connect),
-│   │                              # dashboard (2FA, sales, events), event-builder, preview
-│   ├── admin/                     # login (mandatory TOTP), index (control center)
-│   └── assets/                    # config.js, theme.css, entra.js, favicon.svg
-└── supabase/migrations/
-    ├── 000_reset_legacy.sql       # ONLY if you ran the earlier draft SQL
-    └── 001_tier1_schema_rls.sql   # the real schema (run this)
-```
-
-**Zero oversell guarantee:** every reservation runs inside one PostgreSQL
-transaction (`create_ticket_hold` RPC) that locks the event row, expires stale
-holds, runs all three anti-scalper checks, snapshots prices, and writes the
-order + holds — or rolls back completely.
-
-**Security golden rule:** the browser only ever holds the Supabase **anon**
-key. Orders, holds, and tickets are written exclusively by `/api/*` functions
-using the service-role key after Stripe signature verification.
-
----
-
-# Step-by-step deployment
-
-Total time: ~45 minutes. Work through the steps in order.
-
-## STEP 1 — Supabase
-
-1. Create a project at [supabase.com](https://supabase.com) (any region near your buyers; Singapore works well for SEA). Save the database password somewhere safe.
-2. Open **SQL Editor → New query**. Paste the entire contents of
-   `supabase/migrations/001_tier1_schema_rls.sql` and click **Run**.
-   - It should report "Success. No rows returned."
-   - It creates all 7 tables, indexes, RLS policies, the 5 RPCs, and the
-     `entra-media` storage bucket.
-   - **If you previously ran the older draft SQL** (01_schema/02_rls/03_functions), run `000_reset_legacy.sql` FIRST, then run `001` again.
-   - Note: this migration deliberately declares no function parameter defaults, so the PostgreSQL `42P13` error ("input parameters after one with a default value must also have defaults") cannot occur.
-3. **Get your API keys:** Project Settings → API. Copy:
-   - `Project URL` (looks like `https://abcdefgh.supabase.co`)
-   - `anon public` key → goes in the FRONTEND later (Step 6)
-   - `service_role` key → goes in VERCEL ONLY (Step 5). Never in any browser file.
-4. **Auth settings:** Authentication → Providers → Email: keep **Enable Email Provider** on. Turn **OFF** "Confirm email" only if you want instant sign-ins during testing (turn it back on for production).
-5. **Site URL:** Authentication → URL Configuration → set Site URL to `https://entra.sbs` (use your Vercel preview URL until the domain is attached). No extra redirect URLs are required.
-
-## STEP 2 — Stripe
-
-1. Create/reopen a Stripe account in **test mode** (dashboard toggle: Test mode).
-2. Copy the **Secret key** (`sk_test_...`): Developers → API keys. → goes in Vercel (Step 5).
-3. **Create the webhook endpoint LAST** (Step 5, after Vercel is live) — but note now that you will subscribe it to exactly these events:
-   - `account.updated`
-   - `checkout.session.completed`
-   - `checkout.session.expired`
-   - `charge.refunded`
-   - `identity.verification_session.verified`
-   - `identity.verification_session.requires_input`
-4. Optional now: Developers → Webhooks → "Signing secret" is generated when you create the endpoint (Step 5).
-
-> Stripe Connect Express onboarding and Stripe Identity verification are
-> invoked by the merchant onboarding flow through `/api/merchant` — no extra
-> dashboard setup needed. Enable Identity in Developers → Identity if prompted.
-
-## STEP 3 — Resend (email)
-
-1. Create an account at [resend.com](https://resend.com), add and verify the domain `entra.sbs` (DNS TXT/DKIM records as prompted).
-2. Create an API key (`re_...`). → goes in Vercel (Step 5).
-3. You will send from `ENTRA <tickets@entra.sbs>` — that exact string is the default `EMAIL_FROM` in `.env.example`.
-
-## STEP 4 — Push to GitHub
-
-```bash
-# inside the entra-ticketing folder
-git init
-git add .
-git commit -m "ENTRA v1 — ticketing infrastructure"
-git branch -M main
-git remote add origin https://github.com/<your-username>/entra-ticketing.git
-git push -u origin main
-```
-
-(`.gitignore` already excludes `.env*`, `node_modules`, `.vercel`.)
-
-## STEP 5 — Deploy on Vercel
-
-1. [vercel.com](https://vercel.com) → **Add New → Project** → import the `entra-ticketing` repo.
-2. Framework preset: **Other**. Vercel auto-detects the static `public/` output directory (declared in `vercel.json`) and the 6 functions in `api/`. Leave build command empty.
-3. **Environment Variables** (Project → Settings → Environment Variables) — add all of these:
-
-| Name | Value | Where to find it |
+| Who | Where | What they do |
 |---|---|---|
-| `SUPABASE_URL` | `https://xxxx.supabase.co` | Supabase → Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | `eyJ...` (service_role) | Supabase → Settings → API |
-| `STRIPE_SECRET_KEY` | `sk_test_...` | Stripe → Developers → API keys |
-| `STRIPE_WEBHOOK_SECRET` | `whsec_...` | created below (step 5.5) |
-| `RESEND_API_KEY` | `re_...` | Resend → API keys |
-| `EMAIL_FROM` | `ENTRA <tickets@entra.sbs>` | your verified sender |
-| `ADMIN_ALERT_EMAIL` | `yugendran1@entra.sbs` | receives inquiry alerts |
-| `ADMIN_EMAILS` | `yugendran1@entra.sbs` | super-admin allowlist (comma-separated) |
-| `APP_URL` | `https://entra.sbs` | your domain (use the preview URL until the domain is attached) |
+| Buyers | `/`, `/discover`, `/event`, `/ticket` | Choose seats, buy tickets, get a PDF with QR and code |
+| Merchants | `/merchant/*`, `/scanner` | Create events, sell, scan, see their money. Owner, manager, finance and gate staff each have their own sign-in |
+| Your team | `/admin` | Approve merchants, set prices, handle leads |
 
-4. Click **Deploy**. First deployment takes ~1 minute.
-5. **Create the Stripe webhook now:** Stripe dashboard → Developers → Webhooks → Add endpoint →
-   - URL: `https://<your-deployment>/api/webhook-stripe`
-   - Events: the 6 listed in Step 2.3
-   - Copy the **Signing secret** (`whsec_...`) back into Vercel env vars as `STRIPE_WEBHOOK_SECRET`, then **Redeploy** (Deployments → ⋯ → Redeploy) so it takes effect.
-6. **Attach the domain:** Vercel → Settings → Domains → add `entra.sbs`, follow the DNS instructions (A/CNAME at your registrar). Update `APP_URL` if you used a preview URL earlier.
+**Built with** plain HTML and JavaScript, Supabase (database, sign-in, pictures), Stripe (Connect, Billing, Identity), Resend (email) and Vercel (hosting).
 
-## STEP 6 — Frontend config (one file)
+## Go live, in this order
 
-Open `public/assets/config.js` and paste your two safe-to-expose values:
+Push to GitHub **last**, when everything below is ready.
 
-```js
-window.ENTRA_CONFIG = {
-  SUPABASE_URL: 'https://abcdefgh.supabase.co',        // from Step 1.3
-  SUPABASE_ANON_KEY: 'eyJ...anon public key...',        // from Step 1.3
-};
+### 1. Supabase
+1. **SQL Editor:** paste all of `supabase/RUN_THIS_IN_SUPABASE.sql` and press Run. If it warns about destructive operations, that is the script replacing its own functions, so confirm. It is safe to run again.
+   If the first version of ENTRA is already in this database and the SQL stops with an error, run `supabase/migrations/000_reset_legacy.sql` first. **It deletes the old tables.**
+2. **Authentication > URL Configuration:** Site URL `https://entra.sbs`. Add the redirect URL `https://entra.sbs/**`.
+3. **Authentication > Sign In / Providers > Email:** keep Confirm email **on**. It is what stops a stranger from signing up with your admin address. Set the minimum password length to 10.
+4. **Authentication > Sign In / Providers > Google:** switch it on and copy the callback URL it shows. You need it in step 2.
+5. **Authentication > Multi-Factor:** TOTP (authenticator app) on.
+6. **Project Settings > API Keys:** copy the project URL, the publishable key and a secret key.
+
+### 2. Google sign-in
+In [Google Cloud](https://console.cloud.google.com), open Google Auth Platform and fill in Branding and Audience (External, then publish). Under Clients, create a **Web application**:
+- Authorized JavaScript origin: `https://entra.sbs`
+- Authorized redirect URI: the callback URL from Supabase
+
+Paste the client ID and secret into Supabase > Google.
+
+### 3. Resend
+1. Add the domain `entra.sbs`. Copy the DNS records it shows into Spaceship > Launchpad > **Advanced DNS**. Leave the two `spacemail.com` MX records as they are. Wait for Verified.
+2. Create an API key.
+3. In Supabase > Authentication > Email > SMTP Settings, switch on custom SMTP: host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `support@entra.sbs`. Without this Supabase only emails your own team, two an hour.
+4. In Supabase > Authentication > Rate Limits, raise emails per hour before a big launch.
+
+### 4. Spacemail
+Spaceship > Launchpad > **Spacemail Manager**, the three dots next to the mailbox `yugendran1@entra.sbs`, **Set aliases**: add `ticket`, `merchant`, `support` and `legal`, so replies reach you.
+
+### 5. Stripe (sandbox first)
+1. Open your sandbox and start **Connect**. Choose the **platform** model: sellers collect payments directly and pay Stripe's fees.
+2. Start **Identity** if your account offers it. If not, you check IDs by hand in the admin console.
+3. Copy the test **secret key**. That is the only Stripe value you need. ENTRA makes the Premium prices, the customer portal and the webhooks itself.
+
+### 6. Vercel
+1. Settings > Environment Variables: add everything under "needed" in `.env.example`.
+2. Settings > Domains: `entra.sbs` is the main address, and `www.entra.sbs` redirects to it. Not the other way round, because Stripe does not follow redirects. Vercel makes the SSL certificate by itself.
+
+### 7. GitHub
+Push this folder. Vercel deploys it.
+
+### 8. Finish in the admin console
+1. Open `/admin/login`, choose New account, and use an address from `ADMIN_EMAILS`. Set up your code app.
+2. Open **Setup check** and press **Connect Stripe messages**.
+3. Every line should say Ready, Test mode or Waiting.
+
+### 9. Try it with test money
+1. Sign up at `/merchant/login` with another email, pick Premium, and pay with card `4242 4242 4242 4242`.
+2. Connect Stripe. The setup page shows the test details to type.
+3. Approve that merchant in `/admin`.
+4. Publish an event and buy a ticket with the same test card.
+5. Scan the ticket twice at `/scanner`. The second scan is refused.
+6. Put the phone in flight mode and scan another ticket. It still works, and the scan is sent when the signal is back.
+7. Open Ledger in the merchant dashboard. The order shows every fee.
+
+## From test to real money
+1. Move Vercel to **Pro**. The free plan is for personal projects only. Consider Supabase Pro too: the free plan pauses when idle and has no backups.
+2. Finish activating your Stripe account, and Connect, in live mode.
+3. Run `supabase/GO_LIVE_clear_test_data.sql` once.
+4. Replace `STRIPE_SECRET_KEY` in Vercel with the live key and redeploy.
+5. In `/admin` > Setup check, press **Connect Stripe messages** again.
+6. Ask your merchants to connect Stripe again. Test accounts do not work with real money.
+7. Have a lawyer read `/legal`, and check that the company name matches your registration. When the wording changes, change the version in `public/legal.html` and `TERMS_VERSION` in `lib/server.js` together. Everyone is then asked to accept again.
+
+## How the money moves
+
+ENTRA uses Stripe Connect **direct charges** (`lib/connect.js`).
+
+```
+buyer pays RM 62.12  ->  merchant's own Stripe account
+                            - RM 2.87  Stripe's card fee
+                            - RM 4.25  ENTRA's cut (application fee)
+                            = RM 55.00 stays with the merchant
 ```
 
-Commit + push — Vercel redeploys automatically. **Never** put the
-`service_role` key or `sk_test_...` in this file; they are server-only.
+- The merchant pays Stripe's fees, and answers for refunds and chargebacks.
+- ENTRA's cut comes from the merchant's contract, custom price or plan, in that order: `org_fee_rate` in `003_roles_plans.sql`.
+- Each event decides who pays the fees: buyers, as one named line, or the merchant.
+- The ledger (`org_ledger` in `004_reports_permissions.sql`) keeps each order exact: paid, Stripe, ENTRA, refunds, disputes, what is left, and the bank payout that carried it.
+- Change plan prices in `/admin` > Plans. The website follows.
 
-## STEP 7 — Create the Super Admin
+## Where things are
 
-1. Go to `https://entra.sbs/merchant/login` and sign up with `yugendran1@entra.sbs` (must match `ADMIN_EMAILS` exactly) and a strong password.
-2. The account is now both a merchant AND the super admin. Go to `https://entra.sbs/admin/login`:
-   - First visit forces **TOTP enrollment** (scan the QR with Google Authenticator/1Password/Authy, enter the code). This console requires AAL2 — there is no way around it.
-3. In `/admin` → Merchants tab you now see your own organization. Click **Approve** on it (or approve other organizers later).
-
-## STEP 8 — End-to-end test (test mode, ~10 minutes)
-
-Use Stripe's test card everywhere: **4242 4242 4242 4242**, any future expiry, any CVC.
-
-1. **Merchant onboarding:** `/merchant/login` → create a second test organizer account → `/merchant/onboarding`:
-   - Step 1: fill the business profile → Save.
-   - Step 2: accept the Sales Agreement.
-   - Step 3: **Verify my identity** → Stripe Identity sandbox → complete with a document (test mode accepts anything reasonable).
-   - Step 4: **Set up payments** → Stripe Connect Express onboarding (test mode: use the test answers, "Agree", done).
-2. **Approve the merchant:** `/admin` → Merchants → **Approve** (identity badge should show *Verified*; you can also **Sync Stripe**).
-3. **Build an event:** `/merchant/events/new` — title, date, 2 tiers (e.g. RM 55 × 100 capacity, RM 120 × 50), maybe a combo, banner upload, risk tier 1 → **Save draft** → **Publish** (tier 2 categories go to *In review* instead — approve them from `/admin` → Events).
-4. **Buy as a customer:** open `/discover` → your event → pick 2 tickets → email → **Hold tickets & checkout**:
-   - The 10-minute countdown starts; stock is now *held* (watch the meter on a second browser tab).
-   - Pay with 4242…. You land on `/ticket?order_id=…` which polls, flips to **Order confirmed**, and shows one pure black-on-white QR per ticket. The buyer also gets the branded email with QR PNG attachments.
-   - Try to buy over the per-customer cap or from the same IP 4× in 10 minutes — you'll get the anti-scalper toasts (429s).
-5. **Scan at the gate:** open `/scanner` (signed in as the merchant): Start camera → scan ticket 1: **green VALID** flash; scan it again: **red ALREADY SCANNED** with the original time. Stats chips update live.
-6. **Admin reconciliation:** `/admin` → Overview shows Gross Volume, Platform Fees (5% default), Organizer Reserves; Orders tab → **Refund** the test order → order flips to refunded, tickets void → scanning the refunded ticket now shows INVALID.
-7. **Expiry path (optional):** start a checkout, close the Stripe tab, wait 10 minutes (or set `hold_minutes` lower in the builder) — the hold releases automatically and stock returns.
-
-When everything works: switch Stripe keys to live mode (new `sk_live_...` + new webhook endpoint + `whsec_...`), update the Vercel env vars, redeploy, and you are live.
-
----
-
-## Function count (Vercel Hobby ≤ 12)
-
-| # | Function | Actions |
-|---|---|---|
-| 1 | `api/public.js` | events, event-detail, submit-inquiry, waitlist |
-| 2 | `api/checkout.js` | hold-tickets, create-session, release-hold, status |
-| 3 | `api/merchant.js` | me, create-event, update-event, upload-seatmap, create-connect-link, create-identity-session |
-| 4 | `api/scanner.js` | verify, checkin, stats |
-| 5 | `api/admin.js` | overview, orders, organizations, events, logs, inquiries, order-tickets, send-email, refund-order, resend-ticket, toggle-event, update-org, stripe-status, update-inquiry, approve-merchant |
-| 6 | `api/webhook-stripe.js` | checkout.session.completed / .expired, identity.verification_session.*, account.updated, charge.refunded |
-
-`lib/*` files are shared modules required by the functions — they do **not** count against the limit.
-
-## Where money logic lives
-
-| Concern | Location |
+| Folder | What is inside |
 |---|---|
-| Inventory + anti-scalper + price snapshot | `create_ticket_hold` RPC — one transaction |
-| Charge + 5% fee split (Destination Charge) | `api/checkout.js` → `transfer_data.destination` + `application_fee_amount` |
-| Ticket minting (never on redirect!) | `api/webhook-stripe.js` → `convert_holds_to_tickets` RPC |
-| Late payment with expired hold | auto re-reserve, else **auto-refund** |
-| Refunds | `/admin` → Stripe Refund API → order refunded, tickets voided |
-| Fee per merchant | `organizations.fee_bps` (default 500 = 5.00%, editable in `/admin`) |
+| `api/` | 8 Vercel functions. `checkout` sells, `webhook-stripe` listens, `merchant` and `admin` are the two consoles |
+| `lib/` | Shared server code: `connect` (Stripe accounts), `orders` (tickets, refunds, disputes), `payouts`, `seats`, `billing` (Premium), `webhooks`, `email`, `pdf`, `consent` |
+| `public/` | The website. `assets/pages/` has one script per page, `assets/seats.js` is the seat picker, `assets/gate.js` and `scanner-sw.js` make the scanner work without a signal |
+| `styles/site.css` | The design. After changing a class run `npm run css` |
+| `supabase/migrations/` | The database. `RUN_THIS_IN_SUPABASE.sql` is 001 to 004 in one file |
 
-## Troubleshooting
+## Safety
 
-- **SQL editor error `42P13`** — you are running the OLD draft `03_functions.sql`. Run `000_reset_legacy.sql` then `001_tier1_schema_rls.sql`.
-- **401 on /api/merchant after login** — session expired; sign in again. If it persists, `SUPABASE_URL`/anon key mismatch between `config.js` and Vercel env.
-- **Webhook 400 bad_signature** — `STRIPE_WEBHOOK_SECRET` missing/stale in Vercel; re-add and redeploy.
-- **"This organizer cannot accept payments"** — merchant hasn't finished Stripe Connect (onboarding step 4) or `charges_enabled` is still false (check `/admin` → Merchants → Sync Stripe).
-- **No email arrives** — check `RESEND_API_KEY` + `EMAIL_FROM` in Vercel, and that `entra.sbs` is verified in Resend.
-- **Camera blocked on /scanner** — HTTPS is required for camera access; use the production domain (Vercel is HTTPS by default).
+- **No overselling:** every sale locks the event row first, so two people cannot get the last seat. A numbered seat is also a primary key in `seat_claims`, so the database itself refuses a second owner.
+- **Row level security** is on for every table, and browsers cannot write to any of them.
+- **Two-step sign-in** is required for merchants, staff and admins, and checked on the server for every request.
+- **Payment pages:** only a page ENTRA made can turn an order into tickets.
+- **Secrets** live in Vercel. The webhook secrets live in a table only the server can read.
+- **Terms:** nobody gets an account without accepting them, and merchants also accept the ENTRA Merchant Sales Agreement. `consents` keeps the documents, version, time and network address. The server refuses anyone who has not accepted the current version.
+- **Offline scanning:** the phone keeps shortened fingerprints of the tickets, never the QR or the code. Two phones that are both offline cannot see each other, so give each door its own ticket types.
 
-## Security notes
+## Not included yet
 
-- The service-role key and `sk_test/sk_live` exist only in Vercel env vars, read only by `/api/*`.
-- RLS: public reads live events only; buyers see only their orders/tickets; merchants only their org's rows; `admin_logs`/`ticket_holds` are service-role-only. Column grants block merchants from touching `approval_status`, `fee_bps`, or order statuses.
-- Admin console requires email allowlist **and** AAL2 TOTP.
-- QR hashes are 24-byte random (unguessable); tickets are one-scan.
+Shown on the site as coming mid 2027: API, webhooks for merchants, white-label. Also not built: waitlists, ticket transfers, reminder emails, refunding part of an order from the dashboard, LHDN e-Invoice, auto dialer, Chinese and Tamil letters inside PDF tickets.

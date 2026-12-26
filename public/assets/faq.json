@@ -1,0 +1,482 @@
+[
+ {
+  "t": "Getting started",
+  "q": "How do I start selling?",
+  "k": "begin setup new account open mula jual",
+  "a": "Finish the setup steps on your dashboard: your plan, business details, identity and Stripe. You can build your event as a draft while you do that. Once ENTRA approves your account, press Publish.",
+  "l": [
+   "Open setup",
+   "/merchant/onboarding"
+  ]
+ },
+ {
+  "t": "Getting started",
+  "q": "How long does approval take?",
+  "k": "approve approved pending waiting review verify lulus kelulusan",
+  "a": "A person checks every new account, usually within one working day. We email you from merchant@entra.sbs when you are approved. Your drafts are safe while you wait."
+ },
+ {
+  "t": "Getting started",
+  "q": "Why is my account still pending?",
+  "k": "stuck not approved blocked",
+  "a": "Most often a setup step is unfinished. Open setup and look for a step without a tick. If all four are done, we are checking your account and will email you.",
+  "l": [
+   "Open setup",
+   "/merchant/onboarding"
+  ]
+ },
+ {
+  "t": "Getting started",
+  "q": "Can I try ENTRA before I sign up properly?",
+  "k": "demo test preview sample cuba",
+  "a": "Yes. Drafts are free and the preview shows your real page with a pretend payment. You can also press through a sample event.",
+  "l": [
+   "See the sample",
+   "/demo"
+  ]
+ },
+ {
+  "t": "Getting started",
+  "q": "Which documents do I need?",
+  "k": "ssm ic mykad passport registration company sdn bhd dokumen",
+  "a": "A government photo ID, your bank account details, and your SSM number if you are a registered business. Stripe collects the ID and bank details. ENTRA does not store them."
+ },
+ {
+  "t": "Events",
+  "q": "How do I create an event?",
+  "k": "new make add acara buat",
+  "a": "Press New event, add a title, date and at least one ticket type, then save. The preview beside the form shows your page as you type.",
+  "l": [
+   "New event",
+   "/merchant/events/new"
+  ]
+ },
+ {
+  "t": "Events",
+  "q": "Can I change an event after I publish it?",
+  "k": "edit update date price venue ubah",
+  "a": "Yes. Open the event and press Save changes. Tickets already sold keep their price. If you change the date or venue, please also tell your buyers."
+ },
+ {
+  "t": "Events",
+  "q": "How do I pause sales?",
+  "k": "stop hold hide close berhenti",
+  "a": "On the Events tab press Pause. Nobody new can buy, and tickets already sold still work. Press Publish to open sales again.",
+  "l": [
+   "Open events",
+   "/merchant/dashboard#events"
+  ]
+ },
+ {
+  "t": "Events",
+  "q": "How do I cancel an event?",
+  "k": "cancelled postponed rain batal",
+  "a": "On the Events tab choose Cancel event. You type the event name to confirm, then every buyer is refunded in full and emailed. This cannot be undone.",
+  "l": [
+   "Open events",
+   "/merchant/dashboard#events"
+  ]
+ },
+ {
+  "t": "Events",
+  "q": "Why does my event say In review?",
+  "k": "risk combat boxing alcohol festival pending",
+  "a": "Some events carry more risk, such as combat sports, very large crowds or age limits. A person checks those before they go live. We aim to do it within one working day."
+ },
+ {
+  "t": "Events",
+  "q": "Can I add my own picture?",
+  "k": "banner photo image poster gambar",
+  "a": "Yes. In the event form, upload a PNG, JPG or WebP picture. Wide pictures work best. Without one, ENTRA draws a seating pattern in your event's own colours."
+ },
+ {
+  "t": "Events",
+  "q": "Where is the link to share?",
+  "k": "url whatsapp instagram copy pautan kongsi",
+  "a": "On the Events tab press Copy link. Paste it anywhere. In WhatsApp and most apps it shows your picture, the date and the price.",
+  "l": [
+   "Open events",
+   "/merchant/dashboard#events"
+  ]
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "Can ENTRA sell more tickets than I have?",
+  "k": "oversell overbook double sold out terlebih",
+  "a": "No. Each ticket type stops exactly at the number you set, even when many people buy in the same second. Someone in the middle of paying also counts, so their seat cannot be sold twice."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "How long is a seat reserved while someone pays?",
+  "k": "hold timer minutes expire",
+  "a": "Ten minutes to press Pay, or the time you set. Once they are on the payment page the seat stays theirs for up to 35 minutes, because Stripe keeps that page open for half an hour."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "What is a combo?",
+  "k": "bundle package group family pakej",
+  "a": "One price for several tickets, such as four Lawn tickets. A combo uses real seats from the ticket types inside it, and each person still gets their own ticket and QR."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "How do I make a seat map?",
+  "k": "seating plan zone venue layout chart peta tempat duduk",
+  "a": "In the event form, open Seat map. Upload a picture or start from a layout, draw each area, and link it to a ticket type. Press Number the seats if buyers should choose an exact seat. Leave it for standing areas."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "Can I use the same seat map again?",
+  "k": "save venue reuse template",
+  "a": "Yes. Save it on the Venues tab, then choose that venue when you make your next event.",
+  "l": [
+   "Open venues",
+   "/merchant/dashboard#venues"
+  ]
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "Can buyers pick an exact seat number?",
+  "k": "numbered row assigned reserved seating stalls choose nombor",
+  "a": "Yes. On the seat map press Number the seats beside an area. Set the rows and how many seats are in each, then take out places for aisles, pillars or cameras. Buyers press the exact seat, and it is on their ticket and PDF."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "Can I change numbered seats after I publish?",
+  "k": "edit rows remove add aisle layout",
+  "a": "Yes. You can add rows and seats, and take out seats that are still free. A seat that somebody already has keeps its place, its name and its ticket type."
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "How do I send free tickets?",
+  "k": "complimentary comp guest sponsor crew press percuma",
+  "a": "On the Events tab press Free tickets, then enter the name and email. They get the same PDF and QR, and you pay no fee. Free tickets use real places and are limited to 10% of an event. They may not be sold.",
+  "l": [
+   "Open events",
+   "/merchant/dashboard#events"
+  ]
+ },
+ {
+  "t": "Tickets and seats",
+  "q": "Can I limit how many one person buys?",
+  "k": "scalper resale maximum cap had",
+  "a": "Yes. Set a limit per order and per customer in the event form. The limit follows the buyer's email and account."
+ },
+ {
+  "t": "Buyers",
+  "q": "A buyer did not get their ticket",
+  "k": "email missing lost inbox spam tak dapat hilang",
+  "a": "Ask them to check spam, then open entra.sbs/ticket and enter the email they paid with. You can also find their order on the Orders tab and press Send again.",
+  "l": [
+   "Open orders",
+   "/merchant/dashboard#orders"
+  ]
+ },
+ {
+  "t": "Buyers",
+  "q": "A buyer typed the wrong email",
+  "k": "change address typo salah",
+  "a": "Find the order on the Orders tab, press Send again and correct the address before you send. The tickets and receipt go to the new address.",
+  "l": [
+   "Open orders",
+   "/merchant/dashboard#orders"
+  ]
+ },
+ {
+  "t": "Buyers",
+  "q": "Can a buyer give a ticket to a friend?",
+  "k": "transfer resell name share",
+  "a": "Only if you allow it for your event. Each ticket is its own page in the PDF, so they can send one page on. Whoever is scanned first gets in."
+ },
+ {
+  "t": "Buyers",
+  "q": "Can I download a guest list?",
+  "k": "attendee export csv excel senarai tetamu",
+  "a": "Yes. On the Events tab press Guest list. You get a file for Excel or Google Sheets with every ticket, its code and whether it has been used.",
+  "l": [
+   "Open events",
+   "/merchant/dashboard#events"
+  ]
+ },
+ {
+  "t": "At the gate",
+  "q": "How do I scan tickets?",
+  "k": "scanner camera qr check in door imbas masuk pintu",
+  "a": "Open the scanner on any phone, choose the event and press Start camera. Green means let them in. Red means do not.",
+  "l": [
+   "Open scanner",
+   "/scanner"
+  ]
+ },
+ {
+  "t": "At the gate",
+  "q": "The camera will not open",
+  "k": "permission blocked black screen kamera",
+  "a": "Allow the camera when the phone asks. If you said no before, open the site settings in your browser and allow it there. You can always type the ticket code instead.",
+  "l": [
+   "Open scanner",
+   "/scanner"
+  ]
+ },
+ {
+  "t": "At the gate",
+  "q": "The QR code will not scan",
+  "k": "cracked dark broken screen code type",
+  "a": "Ask the guest to turn up their brightness. If it still fails, type the ten-character code printed under the QR."
+ },
+ {
+  "t": "At the gate",
+  "q": "What does Already used mean?",
+  "k": "duplicate copy red second fake palsu",
+  "a": "Someone came in with that ticket before. The screen shows the time. It is often a screenshot shared between friends. The ticket cannot be used again."
+ },
+ {
+  "t": "At the gate",
+  "q": "Can several people scan at once?",
+  "k": "multiple doors phones devices",
+  "a": "Yes, as many as you like. If two phones scan the same ticket at the same moment, only one gets a green screen. When phones have no signal they cannot see each other, so give each door its own ticket types."
+ },
+ {
+  "t": "At the gate",
+  "q": "Does the scanner work without internet?",
+  "k": "offline wifi signal data",
+  "a": "Yes. Open the scanner once while you have a signal and it keeps the guest list on the phone. After that it checks tickets without a signal, and sends the scans when the signal is back. Tickets bought after the list was saved need a signal. Two phones without a signal cannot see each other, so use This door lets in to give each door its own ticket types."
+ },
+ {
+  "t": "At the gate",
+  "q": "How do I add gate staff?",
+  "k": "team crew employee user login pekerja",
+  "a": "On the Team tab, enter their email and choose Gate staff. They sign in with that email and see the scanner only. Staff sign-ins are part of Premium.",
+  "l": [
+   "Open team",
+   "/merchant/dashboard#team"
+  ]
+ },
+ {
+  "t": "At the gate",
+  "q": "How do I make a door take only VIP tickets?",
+  "k": "entrance gate separate ticket type wrong door",
+  "a": "On the scanner, open This door lets in and leave only the types for that door. Other tickets show Other door and are not used up.",
+  "l": [
+   "Open scanner",
+   "/scanner"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "When do I get paid?",
+  "k": "payout money bank transfer withdraw settlement duit bayaran bila",
+  "a": "Straight away. Buyers pay into your own Stripe account, and Stripe sends the money to your bank by itself. The first payout usually takes about a week. After that it follows your payout schedule in Stripe.",
+  "l": [
+   "Open money",
+   "/merchant/dashboard#money"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "Who pays the fees?",
+  "k": "commission charge cost yuran caj booking fee absorb pass buyer",
+  "a": "You choose for each event, under Fees in the event form. Buyers can pay them on top, as one line, and you receive your full ticket price. Or you pay them, and buyers see only your price."
+ },
+ {
+  "t": "Money",
+  "q": "Do I also pay Stripe?",
+  "k": "processing card fee cost caj kad",
+  "a": "Yes. Stripe takes {card.fee} from each payment made with a Malaysian card, and 1% more for a foreign card. If buyers cover the fees, the booking fee includes it."
+ },
+ {
+  "t": "Money",
+  "q": "What does ENTRA take from each ticket?",
+  "k": "rate percent commission plan tier how much berapa",
+  "a": "On Free it is {free.fee}. On Premium it is {premium.fee}. A contract has its own price. The Plan tab works it out for you.",
+  "l": [
+   "Open my plan",
+   "/merchant/dashboard#plan"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "Where do I see every fee and payout?",
+  "k": "ledger breakdown gross net stripe reconcile accountant lejar",
+  "a": "Open the Ledger. Each order shows what the buyer paid, what Stripe and ENTRA took, any refund or dispute, what you keep, and the day it reached your bank. You can download it for Excel.",
+  "l": [
+   "Open the ledger",
+   "/merchant/dashboard#ledger"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "Can my accountant have their own sign-in?",
+  "k": "finance role bookkeeper access akauntan",
+  "a": "Yes. On the Team tab, add them as Finance. They see orders, refunds, reports, money and the ledger, and cannot change events or your bank account. Staff sign-ins are part of Premium.",
+  "l": [
+   "Open team",
+   "/merchant/dashboard#team"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "Can I rename the booking fee?",
+  "k": "label service fee hide name change tukar nama",
+  "a": "You can call it Booking fee, Service fee or Ticketing fee in the event form. It always shows with the full total before payment. It cannot be hidden or called a tax, because Malaysian law asks for the full price and surprised buyers ask their bank for the money back."
+ },
+ {
+  "t": "Money",
+  "q": "How do I connect my bank?",
+  "k": "stripe account setup payout sambung akaun",
+  "a": "Open the Money tab and press Connect with Stripe. Use a Stripe account you already have, or make one there. Stripe asks for your bank account. ENTRA never sees the number.",
+  "l": [
+   "Open money",
+   "/merchant/dashboard#money"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "How do I refund someone?",
+  "k": "money back return pulang balik bayaran",
+  "a": "Find the order on the Orders tab and press Refund. The buyer gets everything back from your Stripe balance, and ENTRA gives back its fee. Stripe keeps its card fee. The ticket stops working and the seat goes back on sale.",
+  "l": [
+   "Open orders",
+   "/merchant/dashboard#orders"
+  ]
+ },
+ {
+  "t": "Money",
+  "q": "Can I refund only one ticket from an order?",
+  "k": "partial part some",
+  "a": "Not yet. A refund covers the whole order. The buyer can then buy again the number they still need."
+ },
+ {
+  "t": "Money",
+  "q": "What happens if a buyer disputes a payment?",
+  "k": "chargeback bank fraud pertikaian",
+  "a": "Their bank takes the money from your Stripe balance while it decides, with a dispute fee. We email you straight away. Answer in your Stripe account before the date shown, with the receipt, your event page and proof that the ticket was scanned. If you do nothing, the buyer wins."
+ },
+ {
+  "t": "Money",
+  "q": "Where do I get a statement or invoice?",
+  "k": "receipt tax accounting lhdn e-invoice penyata invois",
+  "a": "The Money tab has a sales statement you can download for any dates, and the Ledger has every order line by line. Your Premium invoices are on the Plan tab, under Card, invoices and cancelling. ENTRA does not send e-Invoices to LHDN for you yet.",
+  "l": [
+   "Open money",
+   "/merchant/dashboard#money"
+  ]
+ },
+ {
+  "t": "Plans",
+  "q": "What do I get on Free?",
+  "k": "plan limit 100 percuma",
+  "a": "Everything you need for a first event: event pages, numbered seats, PDF tickets, the scanner, refunds, receipts and the ledger. There is no monthly price. ENTRA takes {free.fee} from each ticket sold, for up to {free.limit} tickets in total."
+ },
+ {
+  "t": "Plans",
+  "q": "What happens when I reach the ticket limit?",
+  "k": "limit reached stop upgrade had 100",
+  "a": "On Free, sales pause at {free.limit} tickets until you move to Premium. Tickets already sold keep working at the gate.",
+  "l": [
+   "See my plan",
+   "/merchant/dashboard#plan"
+  ]
+ },
+ {
+  "t": "Plans",
+  "q": "What does Premium add?",
+  "k": "upgrade price rm99 features naik taraf pro",
+  "a": "A lower fee of {premium.fee} per ticket, unlimited tickets, live sales, analytics, reports, promo codes, and separate sign-ins for managers, finance and gate staff. It is {premium.month} a month, or {premium.year_total} a year.",
+  "l": [
+   "See my plan",
+   "/merchant/dashboard#plan"
+  ]
+ },
+ {
+  "t": "Plans",
+  "q": "Can I pay for the whole year?",
+  "k": "annual yearly discount tahunan setahun",
+  "a": "Yes. {premium.year_total} once a year is {premium.year} a month, which saves you {premium.save}. Choose Yearly when you move to Premium, or switch on the Plan tab.",
+  "l": [
+   "Open my plan",
+   "/merchant/dashboard#plan"
+  ]
+ },
+ {
+  "t": "Plans",
+  "q": "How do I cancel Premium?",
+  "k": "downgrade stop subscription batal langganan pro",
+  "a": "Open the Plan tab, press Card, invoices and cancelling, and cancel there. You keep Premium until the end of the month or year you paid for.",
+  "l": [
+   "Open my plan",
+   "/merchant/dashboard#plan"
+  ]
+ },
+ {
+  "t": "Plans",
+  "q": "Can I get a special price?",
+  "k": "enterprise volume custom contract discount bulk",
+  "a": "Yes, for venues and organizers with large numbers. Tell sales what you sell in a normal month.",
+  "l": [
+   "Contact sales",
+   "/contact?type=sales&topic=pricing"
+  ]
+ },
+ {
+  "t": "Reports",
+  "q": "How do I see which tickets sell best?",
+  "k": "analytics report best top statistic laporan",
+  "a": "Open Analytics for the overview, or Reports to ask your own question, such as sales by ticket type and day. Both are part of Premium.",
+  "l": [
+   "Open reports",
+   "/merchant/dashboard#reports"
+  ]
+ },
+ {
+  "t": "Reports",
+  "q": "How fast is my event selling?",
+  "k": "live velocity pace sell out forecast hour laju",
+  "a": "Open Live sales. It shows tickets sold in the last hour and day, and when each ticket type will sell out at that pace. It updates by itself. Live sales is part of Premium.",
+  "l": [
+   "Open live sales",
+   "/merchant/dashboard#live"
+  ]
+ },
+ {
+  "t": "Reports",
+  "q": "How do promo codes work?",
+  "k": "discount voucher coupon diskaun kod",
+  "a": "Create a code on the Promo codes tab, for a percentage or a fixed amount. You can limit how often it is used and when it ends. The discount comes off your ticket price.",
+  "l": [
+   "Open promo codes",
+   "/merchant/dashboard#promos"
+  ]
+ },
+ {
+  "t": "Sign in and safety",
+  "q": "I lost the phone with my codes",
+  "k": "2fa authenticator reset new phone locked hilang telefon",
+  "a": "Email support@entra.sbs from the address you sign in with. We check it is really you, then reset the code app so you can set up your new phone."
+ },
+ {
+  "t": "Sign in and safety",
+  "q": "Why do I need a code to sign in?",
+  "k": "2fa two factor security authenticator selamat",
+  "a": "Your account holds other people's money and details. A code from your phone means a stolen password is not enough to get in."
+ },
+ {
+  "t": "Sign in and safety",
+  "q": "How do I change my password?",
+  "k": "forgot reset kata laluan lupa",
+  "a": "Open Settings on your dashboard. If you cannot sign in, choose Forgot your password on the sign-in page.",
+  "l": [
+   "Open settings",
+   "/merchant/dashboard#settings"
+  ]
+ },
+ {
+  "t": "Sign in and safety",
+  "q": "Do you have an API or white-label?",
+  "k": "developer webhook integrate domain brand",
+  "a": "Both are coming in mid 2027. Register your interest and we will contact you when early access opens.",
+  "l": [
+   "Register interest",
+   "/contact?type=sales&topic=api"
+  ]
+ }
+]

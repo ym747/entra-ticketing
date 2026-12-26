@@ -1,184 +1,116 @@
 // ============================================================
-// ENTRA — api/webhook-stripe.js
-// The ONLY place tickets are minted. Raw-body signature
-// verification first; then:
-//   checkout.session.completed          -> fulfill + QR + email
-//   checkout.session.expired            -> release holds
-//   identity.verification_session.*     -> org identity status
-//   account.updated                     -> connect status sync
-//   charge.refunded                     -> mark refunded + void
+// ENTRA: api/webhook-stripe.js
+// Stripe tells us what really happened to the money.
+// If anything fails we answer 500 and Stripe sends it again.
+//
+// Two endpoints in Stripe point here (see lib/webhooks.js):
+//   Connected accounts  ticket payments, refunds, disputes
+//   Your account        Premium subscriptions, identity checks
 // ============================================================
-const crypto = require('crypto');
-const {
-  supabaseAdmin, stripeClient, ok, err, readRawBody, APP_URL,
-} = require('../lib/server');
-const { ticketEmail, qrAttachments } = require('../lib/email-templates');
+const { APP_URL, supabaseAdmin, stripeMode, one } = require('../lib/server');
+const { verify } = require('../lib/webhooks');
+const { retryEmails, sendNotice } = require('../lib/email');
+const { flags, saveOrg } = require('../lib/connect');
+const { fulfilSession, saveStripeFee, refundedInStripe, disputeMoney, disputeOpened, disputeClosed, refundFailed } = require('../lib/orders');
+const { savePayout, matchPayout, orgOf } = require('../lib/payouts');
+const { syncSubscription, idOf } = require('../lib/billing');
 
-module.exports = async (req, res) => {
-  const stripe = stripeClient();
-  const supabase = supabaseAdmin();
+const must = ({ error }) => { if (error) throw error; };
 
-  const sig = req.headers['stripe-signature'];
-  if (!sig) return err(res, 400, 'bad_signature', 'Missing Stripe signature.');
-
-  let event;
-  try {
-    const raw = await readRawBody(req);
-    event = stripe.webhooks.constructEvent(raw, sig, process.env.STRIPE_WEBHOOK_SECRET);
-  } catch (e) {
-    console.error('[entra] webhook signature failure:', e.message);
-    return err(res, 400, 'bad_signature', 'Webhook signature verification failed.');
-  }
-
-  try {
-    switch (event.type) {
-      // ----------------------------------------
-      case 'checkout.session.completed': {
-        const session = event.data.object;
-        const orderId = session.metadata && session.metadata.order_id;
-        if (!orderId) break;
-
-        const { data: found } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
-        const order = found && found[0];
-        if (!order) { console.error('[entra] webhook: unknown order', orderId); break; }
-
-        // Build the ticket payloads (unique, unguessable QR hashes).
-        const ticketsPayload = [];
-        for (const line of order.items || []) {
-          for (let i = 0; i < line.qty; i++) {
-            ticketsPayload.push({
-              tier_id: line.tier_id,
-              seat_label: null,
-              qr_hash: crypto.randomBytes(24).toString('hex'),
-            });
-          }
-        }
-
-        const { data: result, error } = await supabase.rpc('convert_holds_to_tickets', {
-          p_order_id: orderId,
-          p_session_id: session.id,
-          p_payment_intent_id: session.payment_intent || null,
-          p_tickets: ticketsPayload,
-        });
-        if (error) throw error;
-
-        if (result === 'insufficient_stock') {
-          // Lock expired AND stock is gone: refund the late payment in full.
-          console.warn('[entra] insufficient stock for paid order', orderId, '-> refunding');
-          if (session.payment_intent) {
-            await stripe.refunds.create({
-              payment_intent: session.payment_intent,
-              reason: 'requested_by_customer',
-              metadata: { order_id: orderId, cause: 'stock_gone' },
-            });
-          }
-          await supabase.rpc('release_ticket_holds', { p_order_id: orderId, p_new_status: 'expired' });
-          await supabase.from('orders').update({ status: 'refunded' }).eq('id', orderId);
-          break;
-        }
-
-        if (result === 'fulfilled') {
-          // Ticket email (never fails the webhook; admin can resend).
-          try {
-            const { data: ev } = await supabase.from('events').select('*').eq('id', order.event_id).limit(1);
-            const { data: tks } = await supabase
-              .from('tickets').select('*').eq('order_id', orderId).order('created_at');
-            const eventRow = (ev && ev[0]) || {};
-            const skus = [...(eventRow.tiers || []), ...(eventRow.combos || [])];
-            const nameOf = (id) => {
-              const s = skus.find((x) => x.id === id);
-              return s ? s.name : 'Admission';
-            };
-            const tickets = (tks || []).map((t) => ({
-              ...t,
-              tier_name: nameOf(t.tier_id),
-              code: String(t.qr_hash).slice(0, 8).toUpperCase(),
-            }));
-
-            const { resendClient } = require('../lib/server');
-            const resend = resendClient();
-            const EMAIL_FROM = process.env.EMAIL_FROM;
-            if (resend && EMAIL_FROM) {
-              const { data: paidOrder } = await supabase.from('orders').select('*').eq('id', orderId).limit(1);
-              await resend.emails.send({
-                from: EMAIL_FROM,
-                to: order.buyer_email,
-                subject: `Your tickets — ${eventRow.title || 'ENTRA event'}`,
-                html: ticketEmail({
-                  order: paidOrder && paidOrder[0] ? paidOrder[0] : order,
-                  event: eventRow,
-                  tickets,
-                  appUrl: APP_URL,
-                }),
-                attachments: await qrAttachments(tickets),
-              });
-            }
-          } catch (e) {
-            console.error('[entra] ticket email failed (non-fatal):', e.message);
-          }
-        }
-        break;
-      }
-
-      // ----------------------------------------
-      case 'checkout.session.expired': {
-        const session = event.data.object;
-        const orderId = session.metadata && session.metadata.order_id;
-        if (orderId) {
-          await supabase.rpc('release_ticket_holds', { p_order_id: orderId, p_new_status: 'expired' });
-        }
-        break;
-      }
-
-      // ----------------------------------------
-      case 'identity.verification_session.verified':
-      case 'identity.verification_session.requires_input': {
-        const session = event.data.object;
-        const orgId = session.metadata && session.metadata.org_id;
-        const status = event.type.endsWith('.verified') ? 'verified' : 'requires_input';
-        if (orgId) {
-          await supabase.from('organizations')
-            .update({ identity_status: status })
-            .eq('id', orgId);
-        }
-        break;
-      }
-
-      // ----------------------------------------
-      case 'account.updated': {
-        const account = event.data.object;
-        await supabase.from('organizations')
-          .update({
-            stripe_charges_enabled: !!account.charges_enabled,
-            stripe_payouts_enabled: !!account.payouts_enabled,
-          })
-          .eq('stripe_account_id', account.id);
-        break;
-      }
-
-      // ----------------------------------------
-      case 'charge.refunded': {
-        const charge = event.data.object;
-        const pi = charge.payment_intent;
-        if (!pi) break;
-        const { data: found } = await supabase
-          .from('orders').select('id, status').eq('stripe_payment_intent_id', pi).limit(1);
-        const order = found && found[0];
-        if (order && order.status !== 'refunded') {
-          await supabase.from('orders').update({ status: 'refunded' }).eq('id', order.id);
-          await supabase.from('tickets').update({ status: 'void' }).eq('order_id', order.id);
-        }
-        break;
-      }
-
-      default:
-        break;
+// ---------- ticket payments, on an organizer's Stripe account ----------
+async function onMerchant(supabase, type, obj, account) {
+  switch (type) {
+    case 'checkout.session.completed':
+    case 'checkout.session.async_payment_succeeded':
+      if ((await fulfilSession(supabase, obj, account)) === 'fulfilled') await retryEmails(supabase, { limit: 2 }).catch((e) => console.error('[entra] retry:', e.message));
+      return;
+    case 'checkout.session.expired':
+    case 'checkout.session.async_payment_failed': {
+      const o = one(await supabase.from('orders').select('id').eq('stripe_session_id', obj.id).eq('stripe_account_id', account));
+      if (o) must(await supabase.rpc('release_ticket_holds', { p_order_id: o.id, p_new_status: 'expired' }));
+      return;
     }
+    case 'charge.updated':
+      return saveStripeFee(supabase, obj, account);
+    case 'charge.refunded': return refundedInStripe(supabase, obj, account);
+    case 'charge.refund.updated':
+    case 'refund.failed': return obj.status === 'failed' ? refundFailed(supabase, obj, account) : undefined;
+    case 'charge.dispute.created': return disputeOpened(supabase, obj, account);
+    case 'charge.dispute.updated':
+    case 'charge.dispute.funds_withdrawn':
+    case 'charge.dispute.funds_reinstated': await disputeMoney(supabase, obj, account); return;
+    case 'charge.dispute.closed': return disputeClosed(supabase, obj, account);
+    case 'account.updated': {
+      const org = one(await supabase.from('organizations').select('id').eq('stripe_account_id', account));
+      if (org) await saveOrg(supabase, org.id, flags(obj));
+      return;
+    }
+    case 'account.application.deauthorized':
+      must(await supabase.from('organizations').update({ stripe_account_id: null, stripe_charges_enabled: false, stripe_payouts_enabled: false }).eq('stripe_account_id', account));
+      return;
+    case 'payout.created':
+    case 'payout.updated':
+    case 'payout.paid':
+    case 'payout.canceled':
+    case 'payout.failed':
+    case 'payout.reconciliation_completed': {
+      const org = await orgOf(supabase, account);
+      if (!org) return;
+      await savePayout(supabase, org, obj);
+      if (type === 'payout.reconciliation_completed') await matchPayout(supabase, org, obj.id);
+      if (type === 'payout.failed' && org.owner_email) await sendNotice(supabase, org.owner_email, { ref_id: org.id, dedupe: `payout_failed:${obj.id}`, subject: 'Your bank returned a payout', title: 'Your bank returned a payout',
+        text: [`Stripe tried to send you RM ${(obj.amount / 100).toFixed(2)}, and your bank sent it back.${obj.failure_message ? ` Reason: ${obj.failure_message}` : ''}`, 'The money is safe in your Stripe balance. Check your bank details and Stripe will try again.'], button: ['See my payouts', `${APP_URL}/merchant/dashboard#money`] });
+    }
+  }
+}
 
-    return ok(res, { received: true });
+// ---------- Premium and identity checks, on ENTRA's own account ----------
+async function onEntra(supabase, type, obj) {
+  switch (type) {
+    case 'checkout.session.completed':
+      if (obj.mode === 'subscription' && obj.subscription) await syncSubscription(supabase, idOf(obj.subscription));
+      return;
+    case 'customer.subscription.created':
+    case 'customer.subscription.updated':
+    case 'customer.subscription.deleted': {
+      const r = await syncSubscription(supabase, obj.id);
+      if (r && r.ended && r.org.owner_email) await sendNotice(supabase, r.org.owner_email, { ref_id: r.org.id, dedupe: `plan_ended:${obj.id}`, subject: 'You are back on the Free plan', title: 'Your Premium plan has ended',
+        text: ['Your events, orders and tickets are all still here. Free plan fees and its ticket limit apply from now on.', 'You can come back to Premium whenever you like.'], button: ['See my plan', `${APP_URL}/merchant/dashboard#plan`] });
+      return;
+    }
+    case 'invoice.payment_failed': {
+      const org = one(await supabase.from('organizations').select('id, owner_email').eq('stripe_customer_id', idOf(obj.customer)));
+      if (org && org.owner_email) await sendNotice(supabase, org.owner_email, { ref_id: org.id, dedupe: `invoice_failed:${obj.id}:${obj.attempt_count || 1}`, subject: 'Your Premium payment did not go through', title: 'Your Premium payment did not go through',
+        text: [`We could not charge RM ${((obj.amount_due || 0) / 100).toFixed(2)} for ENTRA Premium. Nothing has changed yet, and Stripe will try again over the next days.`, 'Update your card to keep Premium.'], button: ['Update my card', `${APP_URL}/merchant/dashboard#plan`] });
+      return;
+    }
+    case 'identity.verification_session.verified':
+    case 'identity.verification_session.requires_input':
+    case 'identity.verification_session.processing':
+      must(await supabase.from('organizations').update({ identity_status: type.split('.').pop() }).eq('stripe_identity_session_id', obj.id));
+  }
+}
+
+const answer = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
+// Stripe signs the exact bytes it sends. A Vercel function written this way (a Request in, a
+// Response out) gets them untouched. The (req, res) form may have parsed them already.
+exports.POST = async (request) => {
+  let event, supabase;
+  try { supabase = supabaseAdmin(); event = await verify(supabase, Buffer.from(await request.arrayBuffer()), request.headers.get('stripe-signature') || ''); }
+  catch (e) {
+    console.error('[entra] webhook signature:', e.message);
+    return answer(400, { ok: false, error: { code: 'bad_signature', message: 'Webhook signature verification failed.' } });
+  }
+  // Once you are live, Stripe also sends what organizers do in their own test mode.
+  if (!!event.livemode !== (stripeMode() === 'live')) return answer(200, { ok: true, data: { ignored: 'other mode' } });
+  try {
+    const obj = event.data.object;
+    if (event.account) await onMerchant(supabase, event.type, obj, event.account); else await onEntra(supabase, event.type, obj);
+    await supabase.from('system_state').upsert({ key: event.account ? 'stripe_connect_webhook' : 'stripe_webhook', value: { type: event.type, livemode: !!event.livemode }, updated_at: new Date().toISOString() });
+    return answer(200, { ok: true, data: { received: true } });
   } catch (e) {
-    console.error('[entra] webhook handler error:', event.type, e.message);
-    // 500 -> Stripe retries with backoff.
-    return err(res, 500, 'webhook_failed', 'Webhook handler error.');
+    console.error('[entra] webhook failed:', event.type, e.message);
+    return answer(500, { ok: false, error: { code: 'webhook_failed', message: 'Webhook handler error.' } });
   }
 };
