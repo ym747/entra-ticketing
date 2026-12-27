@@ -1,12 +1,12 @@
-/* ENTRA: the four steps before an organizer can sell */
+/* ENTRA: the three steps before an organizer can sell */
 (function () {
   'use strict';
   const { $, html, put, on, api, qs, store, toast, busy, plain, plural } = ENTRA;
-  const STEPS = [['plan', 'Your plan'], ['profile', 'Business details'], ['identity', 'Identity'], ['stripe', 'Getting paid']];
+  const STEPS = [['plan', 'Your plan'], ['profile', 'Business details'], ['stripe', 'Getting paid']];
   const TYPES = { individual: 'Just me', sole_prop: 'Sole proprietor', sdn_bhd: 'Sdn Bhd', enterprise: 'Larger company or public body' };
   let me = null, org = null, step = '', P = null, needs = 0;
   const TEST = (window.ENTRA_CONFIG || {}).PAYMENTS === 'test';
-  const done = (k) => ({ plan: !!org.plan_chosen_at || org.plan_id !== 'free', profile: !!(org.name && org.business_type && org.industry), identity: org.identity_status === 'verified', stripe: org.stripe_charges_enabled })[k];
+  const done = (k) => ({ plan: !!org.plan_chosen_at || org.plan_id !== 'free', profile: !!(org.name && org.business_type && org.industry), stripe: org.stripe_charges_enabled })[k];
   const next = () => { const s = STEPS.find(([k]) => !done(k)); return s ? s[0] : 'finish'; };
   const TICK = html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12.500 5 5L20 6.500"/></svg>`;
 
@@ -14,7 +14,7 @@
     step = to; history.replaceState(null, '', '?step=' + step);
     put('#steps', html`<ol class="list-none p-0 m-0 flex lg:grid gap-1 overflow-x-auto">${STEPS.map(([k, l], i) => html`<li><button type="button" data-step="${k}" ${k === step ? html`aria-current="step"` : ''} class="flex items-center gap-3 w-full text-left whitespace-nowrap rounded-[10px] px-3 py-2.5 border-0 font-[inherit] text-[15.5px] cursor-pointer ${k === step ? 'bg-white/10 text-white font-semibold' : 'bg-transparent text-lavender hover:text-white'}"><span class="grid place-items-center flex-none w-[26px] h-[26px] rounded-full text-[13px] font-semibold ${done(k) ? 'bg-volt text-ink' : 'border border-white/30'}">${done(k) ? TICK : i + 1}</span>${l}</button></li>`)}</ol>`);
     const cur = $('#steps [aria-current]'); if (cur && innerWidth < 1024) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
-    put('#step', ({ plan, profile, identity, stripe, finish })[step]());
+    put('#step', ({ plan, profile, stripe, finish })[step]());
     if (step === 'plan') wirePlan();
     const f = $('#step form'); if (f) f.addEventListener('submit', submit);
   }
@@ -38,14 +38,6 @@
       ? busy(go, 'Saving', async () => { org = (await api('merchant?action=choose-free', { body: {} })).org; store.set('want', null); draw(next()); })
       : busy(go, 'Opening payment', async () => { location.href = (await api('merchant?action=billing-checkout', { body: { interval: pick.period, from: 'onboarding' } })).url; await new Promise((r) => setTimeout(r, 8000)); }));
   }
-  const identity = () => {
-    const s = org.identity_status;
-    return html`${head('Show us it is really you', 'You will take a photo of your MyKad, passport or driving licence on a secure Stripe page. ENTRA sees only the result, not the document.')}
-      ${s === 'verified' ? html`<div class="notice notice-volt mt-8 max-w-[560px]">Your identity is confirmed.</div><button type="button" class="btn btn-volt mt-6" data-next>Continue</button>`
-      : s === 'processing' ? html`<div class="notice mt-8 max-w-[560px] flex items-center gap-4"><span class="spin !w-5 !h-5 !border-2 flex-none"></span><span>Stripe is checking your document. This can take a few minutes, and you can carry on with the next step.</span></div><div class="flex flex-wrap gap-3 mt-6"><button type="button" class="btn btn-volt" data-to="stripe">Go to the next step</button><button type="button" class="btn btn-ghost" data-id>Start the check again</button></div>`
-      : html`${s === 'requires_input' && html`<div class="notice notice-signal mt-8 max-w-[560px]">Stripe could not read that document. Try again in good light, with all four corners showing.</div>`}<div class="flex flex-wrap gap-3 mt-8"><button type="button" class="btn btn-volt" data-id>${s === 'requires_input' ? 'Try again' : 'Start the check'}</button><button type="button" class="btn btn-ghost" data-to="stripe">Do this later</button></div>`}
-      <p class="hint mt-6 max-w-[60ch]">If the check is not available for you, carry on. We will verify you by hand before approving your account.</p>`;
-  };
   const TESTING = html`<details class="card p-5 mt-7 max-w-[620px]"><summary class="font-semibold text-white cursor-pointer">Testing? Type these on Stripe's page</summary><dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 mt-4 mb-0 small">${[['Phone', '000 000 0000'], ['SMS code', '000 000'], ['Date of birth', '1 January 1901'], ['Address, line 1', 'address_full_match'], ['ID or registration number', '000000000'], ['Bank code', 'TESTMYKL'], ['Account number', '000123456000']].map(([a, b]) => html`<dt class="muted">${a}</dt><dd class="m-0 num select-all">${b}</dd>`)}</dl></details>`;
   const stripe = () => html`${head('Where should your money go?', 'Connect your own Stripe account, or let Stripe make one for you. It asks for your bank account and a few details, and takes about five minutes.')}
     <ul class="grid gap-3.5 mt-7 mb-0 p-0 list-none max-w-[60ch]">${['Buyers pay you directly. The money lands in your own Stripe account.', 'Stripe takes its card fee, ENTRA takes its fee, and the rest is yours.', 'Refunds and payment disputes come out of your Stripe balance, so keep enough in it until your event is over.'].map((t) => html`<li class="flex gap-3.5"><span class="text-volt mt-[7px]">${TICK}</span><span>${t}</span></li>`)}</ul>
@@ -74,16 +66,15 @@
     org = me.org; ENTRA.account.from = 'onboarding'; ENTRA.account(me); ENTRA.supportFor({ email: me.user.email, org: org.name });
     if (!store.get('want') && me.user.want) Object.assign(pick, me.user.want);
     on(document.body, 'click', '[data-step]', (b) => draw(b.dataset.step)); on(document.body, 'click', '[data-to]', (b) => draw(b.dataset.to)); on(document.body, 'click', '[data-next]', () => draw(next()));
-    on(document.body, 'click', '[data-id]', (b) => leave(b, 'create-identity-session')); on(document.body, 'click', '[data-pay]', (b) => leave(b, 'create-connect-link'));
+    on(document.body, 'click', '[data-pay]', (b) => leave(b, 'create-connect-link'));
     on(document.body, 'click', '[data-check]', (b) => busy(b, 'Checking', async () => { const r = await api('merchant?action=sync-connect', { body: {} }); org = r.org; needs = r.needs; toast(org.stripe_charges_enabled ? 'Stripe is connected.' : 'Stripe is not ready yet.', org.stripe_charges_enabled ? 'volt' : ''); draw('stripe'); }));
     if (qs('upgraded')) {
       put('#step', html`<div class="loading"><span class="spin"></span>Confirming your payment</div>`);
       try { await api('merchant?action=sync-billing', { body: { session_id: qs('upgraded') } }); me = await api('merchant?action=me'); org = me.org; ENTRA.account(me); store.set('want', null); if (me.plan.id === 'premium') toast('Welcome to Premium. Everything is unlocked.', 'volt'); } catch (e) { toast(e.message, 'signal'); }
       draw(done('plan') ? next() : 'plan'); return;
     }
-    const back = qs('identity') ? 'identity' : qs('stripe') ? 'stripe' : '';
-    if (back) { put('#step', html`<div class="loading"><span class="spin"></span>Checking with Stripe</div>`); if (back === 'identity') await settle('sync-identity', () => ['verified', 'requires_input'].includes(org.identity_status)); else await settle('sync-connect', () => org.stripe_charges_enabled); draw(done(back) ? next() : back); return; }
-    if (org.identity_status === 'processing') api('merchant?action=sync-identity', { body: {} }).then((r) => { if (r.org.identity_status !== org.identity_status) { org = r.org; draw(step); } }).catch(() => {});
+    const back = qs('stripe') ? 'stripe' : '';
+    if (back) { put('#step', html`<div class="loading"><span class="spin"></span>Checking with Stripe</div>`); await settle('sync-connect', () => org.stripe_charges_enabled); draw(done(back) ? next() : back); return; }
     draw(STEPS.some(([k]) => k === qs('step')) ? qs('step') : next());
   })();
 })();
