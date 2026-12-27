@@ -47,10 +47,10 @@
 
   // ---------- home ----------
   function setup() {
-    const o = me.org, list = [['Your plan', !!o.plan_chosen_at || o.plan_id !== 'free'], ['Business details', !!(o.business_type && o.industry)], ['Identity', o.identity_status === 'verified'], ['Stripe', o.stripe_charges_enabled], ['ENTRA approval', o.approval_status === 'approved']];
+    const o = me.org, list = [['Your plan', !!o.plan_chosen_at || o.plan_id !== 'free'], ['Business details', !!(o.business_type && o.industry)], ['Stripe', o.stripe_charges_enabled], ['ENTRA approval', o.approval_status === 'approved']];
     if (o.is_suspended) return html`<div class="notice notice-signal mb-8"><b>Your account is paused.</b> Sales have stopped while we check something. Tickets already sold still work. Email <a class="link" href="mailto:merchant@entra.sbs">merchant@entra.sbs</a>.</div>`;
     if (o.approval_status === 'approved' && o.stripe_charges_enabled) return '';
-    const mine = list.slice(0, 4).every((x) => x[1]);
+    const mine = list.slice(0, 3).every((x) => x[1]);
     return html`<div class="panel p-7 sm:p-9 mb-9"><h2 class="h3 !text-[22px]">${mine ? 'We are checking your account' : 'Finish setting up to start selling'}</h2><p class="muted mt-2 mb-5">${mine ? 'You will get an email from merchant@entra.sbs when it is approved. Meanwhile you can build your event as a draft.' : 'You can build drafts now. Publishing opens when every step has a tick.'}</p>
       <ul class="list-none p-0 m-0 flex flex-wrap gap-x-7 gap-y-3">${list.map(([l, done]) => html`<li class="flex items-center gap-2.5 ${done ? '' : 'muted'}"><span class="grid place-items-center w-[22px] h-[22px] rounded-full text-[13px] font-bold ${done ? 'bg-volt text-ink' : 'border-2 border-white/25'}">${done ? '✓' : ''}</span>${l}</li>`)}</ul>${!mine && me.role === 'owner' && html`<a class="btn btn-volt mt-7" href="/merchant/onboarding">Continue setup</a>`}</div>`;
   }
