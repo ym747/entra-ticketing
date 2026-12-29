@@ -12,6 +12,7 @@ module.exports = (req, res) => {
     TERMS: TERMS_VERSION,
     SUPABASE_URL: (process.env.SUPABASE_URL || '').trim(),
     SUPABASE_KEY: (process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim(),
+    WHATSAPP_URL: (process.env.WHATSAPP_URL || 'https://wa.me/60182128124').trim(),
   };
   // A secret key pasted into the wrong box must never reach a browser.
   let role = '';
