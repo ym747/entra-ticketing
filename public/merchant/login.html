@@ -36,6 +36,7 @@
       content: "";
       position: absolute;
       inset: 0;
+      pointer-events: none;
       background: linear-gradient(
         180deg,
         rgba(7, 4, 15, 0.72) 0%,
@@ -95,9 +96,7 @@
   <div class="auth-pane">
     <div id="auth"></div>
   </div>
-  <div class="auth-media" aria-hidden="true">
-    <video src="/assets/entra-events.mp4" autoplay muted loop playsinline></video>
-  </div>
+  <div id="art" class="auth-media" aria-hidden="true"></div>
 </main>
 <div id="footer"></div>
 </body>
