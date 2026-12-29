@@ -170,6 +170,45 @@
     });
   }
 
+  // --- Move #2: giant masked footer wordmark ---
+  if (portal === 'buyer' && !document.getElementById('entra-wm-style')) {
+    const st = document.createElement('style');
+    st.id = 'entra-wm-style';
+    st.textContent = `
+      .site-wm-wrap {
+        overflow: hidden;
+        margin-top: 1.25rem;
+        line-height: 0.76;
+        user-select: none;
+        pointer-events: none;
+      }
+      .site-wm {
+        display: block;
+        width: 100%;
+        text-align: center;
+        font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+        font-weight: 700;
+        font-size: clamp(76px, 20.5vw, 280px);
+        letter-spacing: -0.06em;
+        color: transparent;
+        -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.14);
+        background: linear-gradient(180deg, rgba(232, 255, 90, 0.11) 0%, rgba(185, 178, 240, 0.04) 55%, rgba(7, 4, 15, 0) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        transform: translateY(0.05em);
+        transition: -webkit-text-stroke-color .4s ease, opacity .4s ease;
+        opacity: .92;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .site-wm-wrap:hover .site-wm {
+          -webkit-text-stroke-color: rgba(232, 255, 90, 0.30);
+          opacity: 1;
+        }
+      }
+    `;
+    document.head.append(st);
+  }
+
   // ---------- header and footer ----------
   const MARK = new Safe('<svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 14h44a5 5 0 0 1 5 5v6.500a6.500 6.500 0 0 0 0 13V45a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5v-6.500a6.500 6.500 0 0 0 0-13V19a5 5 0 0 1 5-5z" fill="#FF4F5E"/><path d="M43 19.500v25" stroke="#07040F" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 8.200"/><path d="m16.500 32.500 6 6L33 27" stroke="#07040F" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   const PAGES = [['/discover', 'Events', 'discover'], ['/demo', 'How it works', 'demo'], ['/pricing', 'Pricing', 'pricing'], ['/solutions', 'Solutions', 'solutions'], ['/contact', 'Contact', 'contact']];
@@ -212,7 +251,7 @@
       ${col('Buy tickets', [['/discover', 'Events'], ['/ticket', 'My tickets'], ['/login', 'Sign in']])}
       ${col('Sell tickets', [['/merchant/login', 'Organizer sign in'], ['/demo', 'How it works'], ['/pricing', 'Pricing'], ['/scanner', 'Gate scanner']])}
       ${col('ENTRA', [['/contact?type=sales', 'Contact sales'], ['/contact?type=support', 'Get help'], ['/developers', 'Developers'], ['/help', 'Help & FAQ'], ['/legal', 'Terms and privacy']])}
-      </div><div class="wrap mt-12 muted small">© ${new Date().getFullYear()} ENTRA</div></footer>`);
+      </div><div class="wrap mt-12 pb-2 flex flex-wrap items-center justify-between gap-3 muted small"><span>© ${new Date().getFullYear()} ENTRA</span><span>Ticketing for live events in Malaysia</span></div></div><div class="site-wm-wrap" aria-hidden="true"><span class="site-wm">ENTRA</span></div></footer>`);
   }
 
   // ---------- artwork for events without a picture ----------
