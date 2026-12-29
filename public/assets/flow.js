@@ -31,7 +31,6 @@
     function go(n) {
       step = n; clearInterval(clock); put($('[data-steps]', host), ENTRA.steps(names, step));
       [choose, pay, ticket, gate][n]();
-      if (!o.compact && !(o.quiet && !drawn)) scrollTo({ top: 0 });
       drawn = true;
     }
     function choose() {
@@ -83,3 +82,4 @@
     go(0);
   };
 })();
+
