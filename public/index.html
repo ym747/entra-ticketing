@@ -26,12 +26,61 @@
   <script src="/assets/event-page.js" defer></script>
   <script src="/assets/flow.js" defer></script>
   <script src="/assets/demo.js" defer></script>
+  <script src="/assets/pollen.js" defer></script>
   <script src="/assets/pages/home.js" defer></script>
+  <style>
+    /* Lightweight concert spotlight that follows mouse / pulses on mobile */
+    #hero-spotlight {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        600px circle at var(--spot-x, 70%) var(--spot-y, 40%),
+        rgba(202, 255, 0, 0.16),
+        rgba(124, 58, 237, 0.22) 38%,
+        transparent 72%
+      );
+      transition: background 0.08s ease-out;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      #hero-spotlight {
+        animation: stagePulse 8s ease-in-out infinite alternate;
+      }
+    }
+    @keyframes stagePulse {
+      0%   { background: radial-gradient(480px circle at 25% 30%, rgba(202, 255, 0, 0.16), rgba(124, 58, 237, 0.24) 40%, transparent 72%); }
+      50%  { background: radial-gradient(520px circle at 75% 45%, rgba(124, 58, 237, 0.26), rgba(202, 255, 0, 0.14) 38%, transparent 72%); }
+      100% { background: radial-gradient(480px circle at 45% 70%, rgba(202, 255, 0, 0.18), rgba(124, 58, 237, 0.22) 42%, transparent 72%); }
+    }
+    .hero-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 36px;
+      max-width: 680px;
+      pointer-events: auto;
+    }
+    .hero-btns a {
+      justify-content: center;
+      text-align: center;
+    }
+    @media (max-width: 639px) {
+      .hero-btns a {
+        flex: 1 1 100%;
+      }
+      #hero .wrap {
+        padding-top: 56px;
+        padding-bottom: 64px;
+      }
+    }
+  </style>
 </head>
 <body data-nav="home">
 <div id="nav"></div>
 <main id="main">
-<section id="hero" class="relative overflow-hidden" style="min-height:min(860px,calc(100svh - 64px));display:grid;align-items:center">
+<section id="hero" class="relative overflow-hidden" style="min-height:min(820px,calc(100svh - 64px));display:grid;align-items:center">
+  <!-- Hidden canvas so pollen.js & home.js do not crash -->
+  <canvas id="field" aria-hidden="true" style="display:none"></canvas>
   <video
     src="/assets/entra-events.mp4"
     autoplay
@@ -39,16 +88,17 @@
     muted
     playsinline
     aria-hidden="true"
-    style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.45"
+    style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42"
   ></video>
-  <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(7,4,15,0.92) 0%, rgba(7,4,15,0.65) 55%, rgba(7,4,15,0.35) 100%)"></div>
-  <div class="wrap relative pt-14 pb-[46svh] md:py-24 pointer-events-none">
+  <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg, rgba(7,4,15,0.92) 0%, rgba(7,4,15,0.65) 55%, rgba(7,4,15,0.35) 100%);pointer-events:none"></div>
+  <div id="hero-spotlight" aria-hidden="true"></div>
+  <div class="wrap relative py-16 md:py-24 pointer-events-none">
     <h1 class="display">Sell tickets.<br/>Fill the room.</h1>
     <p class="lead mt-7 max-w-[33ch] !text-[clamp(18px,2vw,22px)] !text-white/90">Create your event, take payments and check guests in. No code needed.</p>
-    <div class="flex flex-wrap gap-3 mt-9 pointer-events-auto" style="max-width:680px">
-      <a class="btn btn-volt" href="/merchant/login?new=1" style="flex:1 1 160px;justify-content:center;text-align:center">Start selling</a>
-      <a class="btn btn-ghost !bg-ink/70" href="/contact?type=sales" style="flex:1 1 160px;justify-content:center;text-align:center">Contact sales</a>
-      <a class="btn btn-ghost !bg-ink/70" href="/downloads/entra.apk" download="ENTRA.apk" style="flex:1 1 200px;justify-content:center;text-align:center">Download Android App</a>
+    <div class="hero-btns">
+      <a class="btn btn-volt" href="/merchant/login?new=1">Start selling</a>
+      <a class="btn btn-ghost !bg-ink/70" href="/contact?type=sales">Contact sales</a>
+      <a class="btn btn-ghost !bg-ink/70" href="/downloads/entra.apk" download="ENTRA.apk">Download Android App</a>
     </div>
   </div>
 </section>
@@ -112,8 +162,22 @@
 </section>
 </main>
 <div id="footer"></div>
+<script>
+  (function () {
+    const hero = document.getElementById('hero');
+    const spot = document.getElementById('hero-spotlight');
+    if (!hero || !spot) return;
+    hero.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      const r = hero.getBoundingClientRect();
+      spot.style.setProperty('--spot-x', ((e.clientX - r.left) / r.width * 100) + '%');
+      spot.style.setProperty('--spot-y', ((e.clientY - r.top) / r.height * 100) + '%');
+    }, { passive: true });
+  })();
+</script>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
+
 
 
