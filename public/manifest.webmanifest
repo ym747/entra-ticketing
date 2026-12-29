@@ -2,7 +2,7 @@
   "name": "ENTRA",
   "short_name": "ENTRA",
   "description": "Ticketing for live events",
-  "start_url": "/scanner",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#07040F",
@@ -18,5 +18,20 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "dir": "ltr",
+  "orientation": "portrait",
+  "lang": "en",
+  "shortcuts": [
+    {
+      "name": "Scanner",
+      "url": "/scanner",
+      "description": null
+    }
+  ],
+  "categories": [
+    "events",
+    "lifestyle"
+  ],
+  "id": "/"
 }
