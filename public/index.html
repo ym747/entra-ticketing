@@ -56,15 +56,7 @@
 <div id="nav"></div>
 <main id="main">
 <section id="hero" class="relative overflow-hidden" style="min-height:min(820px,calc(100svh - 64px));display:grid;align-items:center;background:#07040F">
-  <!-- Hidden canvas so pollen.js & home.js do not crash -->
-  <canvas id="field" aria-hidden="true" style="display:none"></canvas>
-
-  <!-- Interactive Stadium Lights + Lightning Canvas -->
-  <canvas id="stadium-fx" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none"></canvas>
-
-  <!-- Soft left readability fade so white text stays crisp -->
-  <div aria-hidden="true" style="position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(circle at 20% 50%, rgba(7,4,15,0.68) 0%, rgba(7,4,15,0.2) 55%, transparent 100%)"></div>
-
+  <canvas id="field" class="absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
   <div class="wrap relative py-16 md:py-24 pointer-events-none" style="z-index:2">
     <h1 class="display">Sell tickets.<br/>Fill the room.</h1>
     <p class="lead mt-7 max-w-[33ch] !text-[clamp(18px,2vw,22px)] !text-white/90">Create your event, take payments and check guests in. No code needed.</p>
@@ -135,143 +127,10 @@
 </section>
 </main>
 <div id="footer"></div>
-<script>
-  (function () {
-    const hero = document.getElementById('hero');
-    const canvas = document.getElementById('stadium-fx');
-    if (!hero || !canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    let w = 0, h = 0, dpr = 1;
-    let nodes = [];
-    const mouse = { x: -9999, y: -9999, active: false };
-    let pulse = 0;
-
-    function buildGrid() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = hero.clientWidth;
-      h = hero.clientHeight;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      nodes = [];
-      const spacing = w < 640 ? 48 : 56;
-      for (let y = spacing / 2; y < h; y += spacing) {
-        for (let x = spacing / 2; x < w; x += spacing) {
-          nodes.push({
-            x: x + (Math.random() - 0.5) * 14,
-            y: y + (Math.random() - 0.5) * 14,
-            phase: Math.random() * Math.PI * 2,
-            speed: 0.6 + Math.random() * 1.4,
-            energy: 0
-          });
-        }
-      }
-    }
-
-    function drawBolt(x1, y1, x2, y2, alpha, color) {
-      const segs = 5;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      for (let i = 1; i < segs; i++) {
-        const t = i / segs;
-        const jx = (Math.random() - 0.5) * 18;
-        const jy = (Math.random() - 0.5) * 18;
-        ctx.lineTo(x1 + (x2 - x1) * t + jx, y1 + (y2 - y1) * t + jy);
-      }
-      ctx.lineTo(x2, y2);
-      ctx.strokeStyle = color;
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    function setPointer(clientX, clientY) {
-      const r = hero.getBoundingClientRect();
-      mouse.x = clientX - r.left;
-      mouse.y = clientY - r.top;
-      mouse.active = mouse.x >= 0 && mouse.x <= r.width && mouse.y >= 0 && mouse.y <= r.height;
-    }
-
-    document.addEventListener('pointermove', (e) => setPointer(e.clientX, e.clientY), { passive: true });
-    document.addEventListener('touchmove', (e) => {
-      if (e.touches && e.touches[0]) setPointer(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-    hero.addEventListener('pointerdown', (e) => {
-      setPointer(e.clientX, e.clientY);
-      pulse = 1;
-    }, { passive: true });
-    hero.addEventListener('mouseleave', () => { mouse.active = false; });
-
-    window.addEventListener('resize', buildGrid);
-    buildGrid();
-
-    function frame(time) {
-      const t = time * 0.001;
-      ctx.clearRect(0, 0, w, h);
-
-      if (pulse > 0) pulse = Math.max(0, pulse - 0.04);
-
-      const radius = w < 640 ? 150 : 210;
-      const hitNodes = [];
-
-      // Subtle cursor arena glow
-      if (mouse.active) {
-        const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, radius * 1.35);
-        g.addColorStop(0, `rgba(202, 255, 0, ${0.18 + pulse * 0.22})`);
-        g.addColorStop(0.45, `rgba(139, 92, 246, ${0.16 + pulse * 0.16})`);
-        g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      }
-
-      // Draw stadium light nodes
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i];
-        const ambient = (Math.sin(t * n.speed + n.phase) + 1) * 0.5;
-        let dist = 9999;
-        if (mouse.active) {
-          dist = Math.hypot(n.x - mouse.x, n.y - mouse.y);
-          if (dist < radius) {
-            n.energy = Math.min(1, n.energy + (1 - dist / radius) * 0.4 + pulse * 0.6);
-            if (dist < radius * 0.78) hitNodes.push({ n, dist });
-          }
-        }
-        n.energy *= 0.92;
-
-        const r = 1.4 + n.energy * 2.8 + ambient * 0.7;
-        const alpha = 0.14 + ambient * 0.16 + n.energy * 0.7;
-
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = n.energy > 0.22
-          ? `rgba(232, 255, 90, ${alpha})`
-          : `rgba(167, 139, 250, ${alpha})`;
-        ctx.fill();
-      }
-
-      // Draw electric lightning arcs from cursor to closest lit stadium nodes
-      if (mouse.active && hitNodes.length > 0) {
-        hitNodes.sort((a, b) => a.dist - b.dist);
-        const bolts = Math.min(hitNodes.length, 6 + (pulse > 0.2 ? 4 : 0));
-        for (let i = 0; i < bolts; i++) {
-          const { n, dist } = hitNodes[i];
-          const a = (1 - dist / radius) * (0.55 + pulse * 0.45);
-          drawBolt(mouse.x, mouse.y, n.x, n.y, a, i % 2 === 0 ? '#E8FF5A' : '#A78BFA');
-        }
-      }
-
-      requestAnimationFrame(frame);
-    }
-
-    requestAnimationFrame(frame);
-  })();
-</script>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
+
 
 
 
