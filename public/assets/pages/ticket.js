@@ -32,16 +32,46 @@
     const read = () => api('checkout?action=status&check=1&' + link);
     let d;
     try { d = await read(); } catch (e) { note('We could not open these tickets', e.message, html`<a class="btn btn-volt" href="/ticket">Find my tickets</a><a class="btn btn-ghost" href="/contact?type=support">Get help</a>`); return; }
-    for (let i = 0; d.status === 'held' && i < 40; i++) {
-      box(html`<div class="loading"><span class="spin"></span><div><p class="text-white text-[20px] font-semibold m-0">Confirming your payment</p><p class="mt-2 mb-0">${i < 8 ? 'This usually takes a few seconds.' : 'Your bank is taking a little longer. You can close this page: your tickets will also arrive by email.'}</p></div></div>`);
-      await new Promise((r) => setTimeout(r, i < 5 ? 2000 : 5000));
+    const isPending = (x) => !!x && (x.status === 'held' || x.processing === true);
+    let attempt = 0;
+    const maxAttempts = 70; // ~3.5 minutes at 3s intervals
+
+    while (isPending(d) && attempt < maxAttempts) {
+      const bankLikely = attempt >= 4 || d.processing === true;
+      box(html`<div class="max-w-[620px]">
+        <div class="loading"><span class="spin"></span><div>
+          <p class="text-white text-[20px] font-semibold m-0">${bankLikely ? 'Waiting for bank confirmation' : 'Confirming your payment'}</p>
+          <p class="mt-2 mb-0">${bankLikely
+            ? 'If you paid with FPX or online banking, your bank is still confirming. You can safely close this page — your tickets will also arrive by email as soon as payment clears.'
+            : 'This usually takes a few seconds.'}</p>
+        </div></div>
+        <div class="flex flex-wrap gap-3 mt-8">
+          <button type="button" class="btn btn-volt" id="check-now">Check payment status now</button>
+          <a class="btn btn-ghost" href="/ticket">My tickets</a>
+        </div>
+        <p class="muted small mt-4">Order ${d.order && d.order.id ? d.order.id.slice(0, 8) : ''} · ${d.order ? d.order.buyer_email : ''}</p>
+      </div>`);
+      let wake = null;
+      const btn = $('#check-now');
+      if (btn) btn.onclick = () => { if (wake) wake(); };
+      const waitMs = attempt < 3 ? 2000 : 3000;
+      await new Promise((r) => { wake = r; setTimeout(() => { wake = null; r(); }, waitMs); });
+      attempt++;
       d = await read().catch(() => d);
     }
-    if (d.status !== 'held') store.set('hold:' + d.event.id, null);
+
+    if (d.status !== 'held' && !d.processing) store.set('hold:' + d.event.id, null);
+
+    if (isPending(d)) {
+      note('Still waiting for your bank', `If your payment goes through, the tickets will arrive at ${d.order.buyer_email}. If it does not, you will not be charged.`, html`<button type="button" class="btn btn-volt" id="again">Check again</button><a class="btn btn-ghost" href="/contact?type=support">Get help</a>`);
+      const a = $('#again'); if (a) a.onclick = () => location.reload();
+      return;
+    }
+
     if (d.status === 'paid') paid(d);
     else if (d.status === 'refunded') note('This order was refunded', `${fmtRM(d.order.total_cents)} is going back to the way you paid. Banks usually show it within 5 to 10 working days. The tickets no longer work.`, html`<a class="btn btn-ghost" href="/ticket">My tickets</a>${FIND}`);
-    else if (d.status === 'held') note('Still waiting for your bank', `If your payment goes through, the tickets will arrive at ${d.order.buyer_email}. If it does not, you will not be charged.`, html`<button type="button" class="btn btn-volt" id="again">Check again</button>`);
-    else note('Your reservation ended', 'You were not charged, and the seats went back on sale. You can choose again if some are left.', html`<a class="btn btn-volt" href="/event?slug=${encodeURIComponent(d.event.slug)}">Choose tickets again</a>`);
+    else if (d.status === 'cancelled') note('Payment was not completed', 'The checkout was cancelled and you were not charged. You can choose tickets again if seats are still available.', html`<a class="btn btn-volt" href="/event?slug=${encodeURIComponent(d.event.slug)}">Choose tickets again</a>${FIND}`);
+    else note('Reservation ended before payment confirmed', 'We did not receive payment confirmation, and the seats went back on sale. If your bank account shows a deduction, contact support with your order link — we will sort it out.', html`<a class="btn btn-volt" href="/event?slug=${encodeURIComponent(d.event.slug)}">Choose tickets again</a><a class="btn btn-ghost" href="/contact?type=support">Get help</a>`);
     const a = $('#again'); if (a) a.onclick = () => location.reload();
   }
 

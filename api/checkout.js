@@ -79,6 +79,9 @@ module.exports = async (req, res) => {
           await fulfilSession(supabase, old, o.stripe_account_id);
           return ok(res, { paid: true, url: `${APP_URL}/ticket?order_id=${o.id}&t=${o.access_token}` });
         }
+        if (old.status === 'complete' && old.payment_status === 'unpaid') {
+          return ok(res, { processing: true, url: `${APP_URL}/ticket?order_id=${o.id}&t=${o.access_token}` });
+        }
         return err(res, 409, 'HOLD_EXPIRED', 'Your reservation ended. Please choose your tickets again.');
       }
       const { data: until, error } = await supabase.rpc('start_payment_window', { p_order_id: o.id, p_seconds: RESERVE_SECONDS });
@@ -132,10 +135,26 @@ module.exports = async (req, res) => {
       let o = await read();
       if (!o) return err(res, 404, 'not_found', 'We could not open this order. Use the link in your email, or sign in with the address you paid with.');
       // The buyer is back from Stripe but the webhook has not arrived yet, so ask Stripe directly.
-      if (action === 'status' && req.query.check === '1' && o.stripe_session_id && ['held', 'expired'].includes(o.status)
-          && (await rateLimit(supabase, `check:${o.id}`, 12, 60))) {
-        const session = await stripeClient().checkout.sessions.retrieve(o.stripe_session_id, {}, on(o.stripe_account_id));
-        if (session.payment_status === 'paid') { await fulfilSession(supabase, session, o.stripe_account_id); o = await read(); }
+      let processing = false;
+      if (action === 'status' && req.query.check === '1' && o.stripe_session_id && ['held', 'expired'].includes(o.status)) {
+        if (await rateLimit(supabase, `check:${o.id}`, 45, 60)) {
+          try {
+            const session = await stripeClient().checkout.sessions.retrieve(o.stripe_session_id, {}, on(o.stripe_account_id));
+            if (session.payment_status === 'paid') {
+              await fulfilSession(supabase, session, o.stripe_account_id);
+              o = await read();
+            } else if (session.status === 'complete' && session.payment_status === 'unpaid') {
+              processing = true;
+            } else if (session.status === 'open' && o.status === 'held') {
+              processing = true;
+            }
+          } catch (e) {
+            console.error('[entra] status stripe:', o.id, e.message);
+            if (o.status === 'held') processing = true;
+          }
+        } else if (o.status === 'held') {
+          processing = true;
+        }
       }
       const ev = o.events;
       if (action === 'receipt-pdf') {
@@ -149,6 +168,7 @@ module.exports = async (req, res) => {
       }
       return ok(res, {
         status: o.status,
+        processing,
         order: { id: o.id, kind: o.kind, guest_name: o.guest_name, items: o.items, subtotal_cents: o.subtotal_cents, discount_cents: o.discount_cents, promo_code: o.promo_code, buyer_fee_cents: o.buyer_fee_cents, fee_label: o.fee_label, total_cents: o.total_cents, expires_at: o.expires_at, buyer_email: o.buyer_email, receipt: o.receipt_no ? receiptNo(o) : null },
         event: { id: ev.id, title: ev.title, slug: ev.slug, organizer: ev.organizer, event_date: ev.event_date, venue: ev.venue, city: ev.city, status: ev.status },
         tickets,
