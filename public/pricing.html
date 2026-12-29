@@ -23,12 +23,96 @@
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
   <script src="/assets/pages/pricing.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Who pays the fees?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You choose for each event. Buyers can pay them on top of your price, as one booking fee line, and you receive your full ticket price. Or you pay them, and buyers see only the price you set."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Are there other payment costs?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Stripe takes its own fee from every payment: 3% + RM 1.00 for a Malaysian card, and 1% more for a foreign one. If buyers cover the fees, the booking fee includes it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "When do I get my money?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Straight away. Buyers pay into your own Stripe account, not ours. Stripe then sends it to your bank by itself. The first time usually takes about a week."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens after 100 tickets on Free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sales pause until you move to Premium. Everything already sold keeps working at the gate."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does paying yearly work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You pay RM 1,080 once, which is RM 90 a month and RM 108 less than paying monthly."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I stop Premium?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes, whenever you like. You keep it until the end of the month or year you paid for, then return to Free."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Who deals with refunds and payment disputes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You do, because buyers pay you. Refunds take one press here. Disputes are answered in your Stripe account, and we email you the moment one opens. ENTRA gives back its fee when you refund someone. Stripe keeps its own."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Do buyers need an account?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. An email address is enough. The tickets and the receipt go there."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-nav="pricing">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing" aria-current="page">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
 <section class="wrap pt-16"><h1 class="h1">Pay only when you sell</h1>
   <p class="lead mt-5 max-w-[56ch]">Start with no monthly cost. When you sell more, Premium cuts the fee on every ticket.</p>
+  <p class="muted mt-4 mb-0 max-w-[62ch]">Closed pilot opens January 2027. Accounts are being onboarded in small groups. You can build a draft event today and join the pilot below.</p>
   <div class="grid lg:grid-cols-3 gap-5 mt-12">
   <div class="card rounded-[20px] p-7 sm:p-8 flex flex-col">
 <h2 class="text-[22px] font-semibold m-0 text-white">Free</h2><p class="mt-1 mb-0 muted">Pay as you go</p>
@@ -51,7 +135,9 @@
   </div><p class="muted mt-7 mb-0 max-w-[80ch]">Stripe also takes its own card fee, <span data-price="card.fee">3% + RM 1.00</span> for each payment with a Malaysian card. You decide who pays the fees: your buyers on top of the price, or you.</p></section>
 
 <section class="wrap pt-28"><h2 class="h2">Work out what you keep</h2>
-  <div class="card !rounded-[22px] p-6 sm:p-10 mt-9 grid lg:grid-cols-[1fr_1.15fr] gap-12" id="calc"></div></section>
+  <div class="card !rounded-[22px] p-6 sm:p-10 mt-9 grid lg:grid-cols-[1fr_1.15fr] gap-12" id="calc">
+    <p class="muted m-0">Enter a ticket price and quantity to compare what you keep on Free, Premium, and with buyer-paid vs. organizer-paid fees. Stripe card fees are included.</p>
+  </div></section>
 
 <section class="wrap pt-28"><h2 class="h2">Compare plans</h2><div class="scroll-x mt-8"><table class="tbl min-w-[640px]"><thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Free</th><th scope="col">Premium</th><th scope="col">Enterprise</th></tr></thead><tbody>
 <tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Price</th><td>RM 0 a month</td><td><span data-price="premium.month">RM 99</span> a month, or <span data-price="premium.year_total">RM 1,080</span> a year</td><td>By contract</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">ENTRA fee, each ticket sold</th><td><span data-price="free.fee">20% + RM 2.00</span></td><td><span data-price="premium.fee">5% + RM 1.50</span></td><td>By contract</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Tickets you can sell</th><td><span data-price="free.limit">100</span> in total</td><td>Unlimited</td><td>Unlimited</td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Paid straight to your own Stripe account</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Let buyers cover the fees, or pay them yourself</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Event pages, seat maps and numbered seats</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">PDF tickets with QR and code</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Gate scanner, with or without a signal</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Ledger of every fee, refund, dispute and payout</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Refunds, receipts and sales statement</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Free tickets for guests, up to 10% of an event</th><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Separate sign-ins for managers, finance and gate staff</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Live sales, and when you will sell out</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Analytics</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Reports you build yourself</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Promo codes</th><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">Features switched on or off for you</th><td><span class="muted" aria-label="Not included">No</span></td><td><span class="muted" aria-label="Not included">No</span></td><td><span aria-label="Included">Yes</span></td></tr><tr><th scope="row" class="!text-[15px] !text-[color:var(--text)] !font-normal !whitespace-normal">API, webhooks, white-label</th><td>Mid 2027</td><td>Mid 2027</td><td>Early access</td></tr></tbody></table></div></section>
@@ -59,7 +145,24 @@
 <section class="wrap pt-28 max-w-[860px]"><h2 class="h2">Questions people ask</h2><div class="mt-8">
 <details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Who pays the fees?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You choose for each event. Buyers can pay them on top of your price, as one booking fee line, and you receive your full ticket price. Or you pay them, and buyers see only the price you set.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Are there other payment costs?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Stripe takes its own fee from every payment: <span data-price="card.fee">3% + RM 1.00</span> for a Malaysian card, and 1% more for a foreign one. If buyers cover the fees, the booking fee includes it.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>When do I get my money?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Straight away. Buyers pay into your own Stripe account, not ours. Stripe then sends it to your bank by itself. The first time usually takes about a week.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>What happens after <span data-price="free.limit">100</span> tickets on Free?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Sales pause until you move to Premium. Everything already sold keeps working at the gate.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>How does paying yearly work?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You pay <span data-price="premium.year_total">RM 1,080</span> once, which is <span data-price="premium.year">RM 90</span> a month and <span data-price="premium.save">RM 108</span> less than paying monthly.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Can I stop Premium?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">Yes, whenever you like. You keep it until the end of the month or year you paid for, then return to Free.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Who deals with refunds and payment disputes?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">You do, because buyers pay you. Refunds take one press here. Disputes are answered in your Stripe account, and we email you the moment one opens. ENTRA gives back its fee when you refund someone. Stripe keeps its own.</p></details><details class="border-t border-white/15 py-5 group"><summary class="cursor-pointer text-[18px] font-medium text-white list-none flex justify-between gap-6"><span>Do buyers need an account?</span><span class="text-lavender group-open:rotate-45 transition-transform text-[24px] leading-none" aria-hidden="true">+</span></summary><p class="muted mt-3 mb-0 max-w-[62ch]">No. An email address is enough. The tickets and the receipt go there.</p></details></div></section>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
