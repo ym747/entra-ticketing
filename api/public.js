@@ -17,18 +17,73 @@ const { record, hasAccepted, kindOf } = require('../lib/consent');
 const { sendEmail, SUPPORT_TO, SALES_TO, T } = require('../lib/email');
 
 // Chat apps read the title, picture and text from here. People go straight on to
-// the event page.
+// the event page. Live events also get Event JSON-LD for search and AI crawlers.
 function sharePage(res, slug, ev) {
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), to = `/event?slug=${encodeURIComponent(slug)}`;
-  const card = ev && eventCard(ev), title = ev ? ev.title : 'Events on ENTRA';
-  const date = ev && new Date(ev.event_date).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
-  const text = ev ? [date, [ev.venue, ev.city].filter(Boolean).join(', '), card.sold_out ? 'Sold out' : `Tickets from RM ${(card.min_price_cents / 100).toFixed(2)}`].filter(Boolean).join('. ') : 'Find your next night out.';
-  const image = (ev && ev.banner_url) || `${APP_URL}/assets/og.png`;
-  const meta = [['og:type', 'website'], ['og:site_name', 'ENTRA'], ['og:title', title], ['og:description', text], ['og:url', `${APP_URL}/e/${encodeURIComponent(slug)}`], ['og:image', image]].map(([k, v]) => `<meta property="${k}" content="${esc(v)}"/>`).join('');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`),
+    to = `/event?slug=${encodeURIComponent(slug)}`,
+    shareUrl = `${APP_URL}/e/${encodeURIComponent(slug)}`;
+  const card = ev && eventCard(ev),
+    title = ev ? ev.title : 'Events on ENTRA',
+    date = ev && new Date(ev.event_date).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }),
+    place = ev ? [ev.venue, ev.city].filter(Boolean).join(', ') : '',
+    priceText = card && !card.sold_out && Number.isFinite(card.min_price_cents) ? `Tickets from RM ${(card.min_price_cents / 100).toFixed(2)}` : card && card.sold_out ? 'Sold out' : '',
+    text = ev ? [date, place, priceText].filter(Boolean).join('. ') : 'Find your next night out.',
+    image = (ev && ev.banner_url) || `${APP_URL}/assets/og.png`;
+
+  const meta = [
+    ['og:type', 'website'],
+    ['og:site_name', 'ENTRA'],
+    ['og:title', title],
+    ['og:description', text],
+    ['og:url', shareUrl],
+    ['og:image', image],
+    ['og:image:alt', title],
+    ['twitter:card', 'summary_large_image'],
+    ['twitter:title', title],
+    ['twitter:description', text],
+    ['twitter:image', image],
+  ].map(([k, v]) => `<meta property="${k}" content="${esc(v)}"/>`).join('');
+
+  let jsonLd = '';
+  if (ev) {
+    const eventData = {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: ev.title,
+      startDate: ev.event_date,
+      url: shareUrl,
+      description: text,
+      image: [image],
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: {
+        '@type': 'Place',
+        name: ev.venue || 'Venue to be announced',
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: ev.city || 'Malaysia',
+          addressCountry: 'MY',
+        },
+      },
+    };
+    if (ev.end_date) eventData.endDate = ev.end_date;
+    if (card && Number.isFinite(card.min_price_cents)) {
+      eventData.offers = {
+        '@type': 'Offer',
+        price: (card.min_price_cents / 100).toFixed(2),
+        priceCurrency: 'MYR',
+        availability: card.sold_out ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+        url: shareUrl,
+      };
+    }
+    const safeJson = JSON.stringify(eventData).replace(/</g, '\\u003c');
+    jsonLd = `<script type="application/ld+json">${safeJson}</script>`;
+  }
+
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
-  return res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${esc(title)}</title><meta name="description" content="${esc(text)}"/>${meta}<meta name="twitter:card" content="summary_large_image"/><meta http-equiv="refresh" content="0;url=${esc(to)}"/></head><body style="margin:0;background:#07040F;color:#fff;font-family:sans-serif"><p style="padding:24px"><a style="color:#E8FF5A" href="${esc(to)}">${esc(title)}</a></p></body></html>`);
+  return res.end(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${esc(title)}</title><meta name="description" content="${esc(text)}"/><meta name="robots" content="${ev ? 'index, follow' : 'noindex, follow'}"/><link rel="canonical" href="${esc(shareUrl)}"/>${meta}${jsonLd}<meta http-equiv="refresh" content="0;url=${esc(to)}"/></head><body style="margin:0;background:#07040F;color:#fff;font-family:sans-serif"><p style="padding:24px"><a style="color:#E8FF5A" href="${esc(to)}">${esc(title)}</a></p></body></html>`);
 }
 
 module.exports = async (req, res) => {

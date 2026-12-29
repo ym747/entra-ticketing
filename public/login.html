@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Sign in. ENTRA</title>
+  <meta name="robots" content="noindex"/>
   <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
   <link rel="stylesheet" href="/assets/site.css"/>
@@ -92,16 +93,49 @@
   </style>
 </head>
 <body data-nav="login">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main" class="auth-shell">
   <div class="auth-pane">
-    <div id="auth"></div>
+    <div id="auth">
+      <h1 class="h2 m-0">Sign in to ENTRA</h1>
+      <p class="muted mt-3 mb-0">Opening the sign-in form…</p>
+      <p class="muted mt-3 mb-0 text-[14px]">You can also <a class="link" href="/discover">browse events</a>, <a class="link" href="/ticket">open your tickets</a>, or <a class="link" href="/contact?type=support">get help</a>.</p>
+    </div>
   </div>
   <div id="art" style="display:none"></div>
   <div class="auth-media" aria-hidden="true">
     <video src="/assets/entra-events.mp4" autoplay muted loop playsinline></video>
   </div>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login" aria-current="page">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
+<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sign in and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
