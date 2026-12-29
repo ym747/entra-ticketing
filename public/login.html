@@ -10,6 +10,7 @@
   <script src="/assets/vendor/supabase.js" defer></script>
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
+  <script src="/assets/auth.js" defer></script>
   <script src="/assets/pages/login.js" defer></script>
   <style>
     .auth-shell {
@@ -96,9 +97,11 @@
   <div class="auth-pane">
     <div id="auth"></div>
   </div>
-  <div id="art" class="auth-media" aria-hidden="true"></div>
+  <div id="art" style="display:none"></div>
+  <div class="auth-media" aria-hidden="true">
+    <video src="/assets/entra-events.mp4" autoplay muted loop playsinline></video>
+  </div>
 </main>
 <div id="footer"></div>
 </body>
 </html>
-
