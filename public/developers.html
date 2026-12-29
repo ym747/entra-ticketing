@@ -22,17 +22,106 @@
   <script src="/assets/vendor/supabase.js" defer></script>
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "When will the ENTRA API be available?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "The API, webhooks, white-label and developer documentation are planned for mid 2027, after the closed pilot and public launch."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What will the ENTRA API and webhooks do?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Create events, read orders and check tickets from your own system. Webhooks notify you when a ticket is sold, refunded or scanned."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I integrate with ENTRA before mid 2027?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can already sell, scan, refund and download every order without code. For early pilot integration or venue systems, contact sales."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-nav="developers">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
-<section class="wrap pt-16"><span class="badge badge-lav">Available soon</span><h1 class="h1 max-w-[17ch] mt-5">The API, webhooks and docs are on their way</h1>
+<section class="wrap pt-16">
+  <span class="badge badge-lav">Available soon</span>
+  <h1 class="h1 max-w-[17ch] mt-5">The API, webhooks and docs are on their way</h1>
   <p class="lead mt-5 max-w-[56ch]">We are proving everything in our own pilot first. Developer access opens in mid 2027.</p>
-  <div class="flex flex-wrap gap-3 mt-8"><a class="btn btn-volt" href="/contact?type=sales&amp;topic=api">Register interest</a><a class="btn btn-ghost" href="/#roadmap">See the roadmap</a></div>
-  <dl class="grid md:grid-cols-2 gap-x-16 mt-16 mb-0"><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">API</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Create events, read orders and check tickets from your own system.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">Webhooks</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Get a message the moment a ticket is sold, refunded or scanned.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">White-label</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Run the whole thing on your own domain, in your own colours.</dd></div><div class="py-7 border-t border-white/15"><dt class="flex flex-wrap items-center gap-3"><span class="h3">Documentation</span><span class="badge badge-muted">Coming mid 2027</span></dt><dd class="muted m-0 mt-2">Guides, examples and a test mode to build against.</dd></div></dl></section>
-<section class="wrap pt-20"><div class="panel p-8 sm:p-12"><h2 class="h2">Need something sooner?</h2><p class="lead mt-4 max-w-[56ch]">You can already sell, scan, refund and download every order without code. If your venue needs a direct link to its own system, talk to us about the pilot.</p><a class="btn btn-ghost mt-7" href="/contact?type=sales&amp;topic=api">Contact sales</a></div></section>
+  <div class="flex flex-wrap gap-3 mt-8">
+    <a class="btn btn-volt" href="/contact?type=sales&amp;topic=api">Register interest</a>
+    <a class="btn btn-ghost" href="/#roadmap">See the roadmap</a>
+  </div>
+  <dl class="grid md:grid-cols-2 gap-x-16 mt-16 mb-0">
+    <div class="py-7 border-t border-white/15">
+      <dt class="flex flex-wrap items-center gap-3"><span class="h3">API</span><span class="badge badge-muted">Coming mid 2027</span></dt>
+      <dd class="muted m-0 mt-2">Create events, read orders and check tickets from your own system.</dd>
+    </div>
+    <div class="py-7 border-t border-white/15">
+      <dt class="flex flex-wrap items-center gap-3"><span class="h3">Webhooks</span><span class="badge badge-muted">Coming mid 2027</span></dt>
+      <dd class="muted m-0 mt-2">Get a message the moment a ticket is sold, refunded or scanned.</dd>
+    </div>
+    <div class="py-7 border-t border-white/15">
+      <dt class="flex flex-wrap items-center gap-3"><span class="h3">White-label</span><span class="badge badge-muted">Coming mid 2027</span></dt>
+      <dd class="muted m-0 mt-2">Run the whole thing on your own domain, in your own colours.</dd>
+    </div>
+    <div class="py-7 border-t border-white/15">
+      <dt class="flex flex-wrap items-center gap-3"><span class="h3">Documentation</span><span class="badge badge-muted">Coming mid 2027</span></dt>
+      <dd class="muted m-0 mt-2">Guides, examples and a test mode to build against.</dd>
+    </div>
+  </dl>
+</section>
+<section class="wrap pt-20">
+  <div class="panel p-8 sm:p-12">
+    <h2 class="h2">Need something sooner?</h2>
+    <p class="lead mt-4 max-w-[56ch]">You can already sell, scan, refund and download every order without code. If your venue needs a direct link to its own system, talk to us about the pilot.</p>
+    <a class="btn btn-ghost mt-7" href="/contact?type=sales&amp;topic=api">Contact sales</a>
+  </div>
+</section>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers" aria-current="page">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

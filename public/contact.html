@@ -23,16 +23,115 @@
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
   <script src="/assets/pages/contact.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ContactPage",
+        "@id": "https://entra.sbs/contact#webpage",
+        "url": "https://entra.sbs/contact",
+        "name": "Contact ENTRA",
+        "description": "Talk to sales about volume pricing, get help with your account or tickets, or work with us.",
+        "inLanguage": "en-MY"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://entra.sbs/#organization",
+        "name": "ENTRA",
+        "url": "https://entra.sbs/",
+        "contactPoint": [
+          {
+            "@type": "ContactPoint",
+            "contactType": "sales",
+            "url": "https://entra.sbs/contact?type=sales",
+            "areaServed": "MY",
+            "availableLanguage": ["English", "Malay"]
+          },
+          {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://entra.sbs/contact?type=support",
+            "areaServed": "MY"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-nav="contact">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact" aria-current="page">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
-<section class="wrap pt-16"><h1 class="h1" id="c-title">Talk to sales</h1><p class="lead mt-4 max-w-[52ch]" id="c-lead"></p>
-  <div class="seg mt-8" id="c-tabs" role="tablist" aria-label="What is this about?"><button type="button" role="tab" data-type="sales">Sales</button><button type="button" role="tab" data-type="support">Help</button><button type="button" role="tab" data-type="partnership">Partnership</button><button type="button" role="tab" data-type="other">Something else</button></div>
-  <div class="grid lg:grid-cols-[1.5fr_1fr] gap-14 mt-9"><div id="c-zone"></div>
-    <aside class="grid gap-7 content-start text-[15.5px]" id="c-side"></aside></div></section>
+<section class="wrap pt-16">
+  <h1 class="h1" id="c-title">Talk to sales</h1>
+  <p class="lead mt-4 max-w-[52ch]" id="c-lead">Ask about pilot onboarding, volume pricing, Enterprise contracts, API early access, or help with tickets and your organizer account.</p>
+  <div class="seg mt-8" id="c-tabs" role="tablist" aria-label="What is this about?">
+    <button type="button" role="tab" data-type="sales">Sales</button>
+    <button type="button" role="tab" data-type="support">Help</button>
+    <button type="button" role="tab" data-type="partnership">Partnership</button>
+    <button type="button" role="tab" data-type="other">Something else</button>
+  </div>
+  <div class="grid lg:grid-cols-[1.5fr_1fr] gap-14 mt-9">
+    <div id="c-zone">
+      <div class="panel p-6 sm:p-8">
+        <h2 class="h3 m-0">Send a message</h2>
+        <p class="muted mt-2">Tell us about your event, venue size, or the help you need. We usually reply within one business day.</p>
+        <ul class="muted mt-4 mb-0">
+          <li>Sales and pilot onboarding: tell us your event date, capacity, and ticket price range.</li>
+          <li>Support: include your event name or order email so we can look it up quickly.</li>
+          <li>Partnerships and API / white-label: tell us about your platform or venue group.</li>
+        </ul>
+      </div>
+    </div>
+    <aside class="grid gap-7 content-start text-[15.5px]" id="c-side">
+      <div>
+        <h2 class="h3 m-0">Quick links</h2>
+        <ul class="muted mt-2 mb-0">
+          <li><a class="link" href="/pricing">Pricing and fees</a></li>
+          <li><a class="link" href="/demo">How ENTRA works</a></li>
+          <li><a class="link" href="/solutions">Solutions by event type</a></li>
+          <li><a class="link" href="/developers">API and webhooks roadmap</a></li>
+          <li><a class="link" href="/legal">Terms and privacy</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="h3 m-0">Trust &amp; payments</h2>
+        <p class="muted mt-2 mb-0">Payments are processed by Stripe directly into the organizer’s own Stripe account. ENTRA never holds funds or stores card numbers.</p>
+      </div>
+    </aside>
+  </div>
+</section>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

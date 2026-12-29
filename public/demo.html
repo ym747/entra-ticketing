@@ -27,16 +27,106 @@
   <script src="/assets/flow.js" defer></script>
   <script src="/assets/demo.js" defer></script>
   <script src="/assets/pages/demo.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    "name": "How ENTRA works for buyers and organizers",
+    "description": "Try the ENTRA ticketing flow from both sides: buying a numbered-seat ticket as a guest and running the event as an organizer.",
+    "step": [
+      {
+        "@type": "HowToStep",
+        "name": "Buy a ticket as a guest",
+        "text": "Pick a seat or standing zone, choose the ticket quantity, and see the exact fee breakdown before paying through Stripe."
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Receive a PDF ticket with QR",
+        "text": "Every ticket gets a unique QR code and ten-character code, sent by email with a receipt and available again at any time."
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Run the event as an organizer",
+        "text": "Switch to the organizer view to see live sales, the ledger of Stripe and ENTRA fees, refunds, and gate check-in status."
+      },
+      {
+        "@type": "HowToStep",
+        "name": "Check guests in offline",
+        "text": "Use the web scanner on any phone. It keeps the guest list on the device and verifies QR codes or ten-character codes without a signal."
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-nav="demo">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo" aria-current="page">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
-<section class="wrap pt-16 pb-8"><h1 class="h1">See how it works</h1>
+<section class="wrap pt-16 pb-8">
+  <h1 class="h1">See how it works</h1>
   <p class="lead mt-5 max-w-[54ch]">Two sides of the same night. Press through it as a guest, or as the person running the event.</p>
-  <div id="demo" class="mt-10"></div></section>
-<section class="wrap pt-16"><div class="panel p-8 sm:p-12 flex flex-wrap items-center justify-between gap-7"><div><h2 class="h2">Now try it with your own event</h2><p class="lead mt-3">Drafts are free, and the preview shows your real page.</p></div><a class="btn btn-volt" href="/merchant/login?new=1">Create an account</a></div></section>
+  <div class="grid md:grid-cols-3 gap-5 mt-8 mb-4">
+    <div class="card p-6">
+      <h2 class="h3 m-0">1. Guest checkout</h2>
+      <p class="muted mt-2 mb-0">Pick a seat or standing area, see the fee breakdown before paying, and pay securely through Stripe.</p>
+    </div>
+    <div class="card p-6">
+      <h2 class="h3 m-0">2. Organizer view</h2>
+      <p class="muted mt-2 mb-0">Switch to the organizer dashboard to watch sales, check the ledger of fees and payouts, and issue refunds.</p>
+    </div>
+    <div class="card p-6">
+      <h2 class="h3 m-0">3. Gate scanner</h2>
+      <p class="muted mt-2 mb-0">Scan QR codes or type the ten-character ticket code on any phone, even when the venue has no signal.</p>
+    </div>
+  </div>
+  <p class="muted mt-4 mb-0 text-[14px]">Interactive demo loads below. Closed pilot opens January 2027 — <a class="link" href="#waitlist">join the pilot</a> to get early access.</p>
+  <div id="demo" class="mt-10">
+    <div class="panel p-6">
+      <p class="muted m-0">Interactive demo: buy a sample ticket as a guest, then switch to the organizer view to see live sales, refunds, and check-in tools.</p>
+    </div>
+  </div>
+</section>
+<section class="wrap pt-16" id="waitlist">
+  <div class="panel p-8 sm:p-12 flex flex-wrap items-center justify-between gap-7">
+    <div>
+      <h2 class="h2">Now try it with your own event</h2>
+      <p class="lead mt-3">Drafts are free, and the preview shows your real page. Closed pilot accounts open January 2027.</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a class="btn btn-volt" href="/merchant/login?new=1">Build a draft event</a>
+      <a class="btn btn-ghost" href="/#waitlist">Join the pilot</a>
+    </div>
+  </div>
+</section>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
