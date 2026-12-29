@@ -23,7 +23,7 @@ const { askTerms } = require('../lib/merchant-auth');
 // Stripe's shortest payment window is 30 minutes. We keep seats reserved a
 // little longer than the page stays open, so nobody can pay for a lost seat.
 const RESERVE_SECONDS = 35 * 60;
-const SEAT_BUFFER_SECONDS = 4 * 60;
+const SEAT_BUFFER_SECONDS = 2 * 60;
 
 // An order opens with its private link, or for the signed-in person who bought it.
 async function openOrder(supabase, req, id, token) {
@@ -75,6 +75,10 @@ module.exports = async (req, res) => {
       if (o.stripe_session_id) {
         const old = await stripe.checkout.sessions.retrieve(o.stripe_session_id, {}, on(o.stripe_account_id));
         if (old.status === 'open') return ok(res, { url: old.url, expires_at: o.expires_at });
+        if (old.status === 'complete' && old.payment_status === 'paid') {
+          await fulfilSession(supabase, old, o.stripe_account_id);
+          return ok(res, { paid: true, url: `${APP_URL}/ticket?order_id=${o.id}&t=${o.access_token}` });
+        }
         return err(res, 409, 'HOLD_EXPIRED', 'Your reservation ended. Please choose your tickets again.');
       }
       const { data: until, error } = await supabase.rpc('start_payment_window', { p_order_id: o.id, p_seconds: RESERVE_SECONDS });
@@ -90,7 +94,7 @@ module.exports = async (req, res) => {
       const link = `order_id=${o.id}&t=${o.access_token}`;
       const session = await stripe.checkout.sessions.create({
         mode: 'payment', line_items: lines, customer_email: o.buyer_email,
-        expires_at: Math.floor(new Date(until).getTime() / 1000) - SEAT_BUFFER_SECONDS,
+        expires_at: Math.max(Math.floor(Date.now() / 1000) + 31 * 60, Math.floor(new Date(until).getTime() / 1000) - SEAT_BUFFER_SECONDS),
         success_url: `${APP_URL}/ticket?${link}`,
         cancel_url: `${APP_URL}/event?slug=${event.slug}&cancelled=1&${link}`,
         metadata: { kind: 'tickets', order_id: o.id, org_id: org.id },
@@ -101,7 +105,7 @@ module.exports = async (req, res) => {
           description: `${event.title}: ${o.admissions} ticket${o.admissions > 1 ? 's' : ''}`.slice(0, 500),
           metadata: { order_id: o.id, org_id: org.id },
         },
-      }, on(org.stripe_account_id, { idempotencyKey: `checkout_${o.id}` }));
+      }, on(org.stripe_account_id, { idempotencyKey: `checkout_${o.id}_${Math.floor(Date.now() / 60e3)}` }));
       // Saved before the buyer gets the link: only this page can turn the order into tickets.
       const saved = await supabase.from('orders').update({ stripe_session_id: session.id, stripe_account_id: org.stripe_account_id }).eq('id', o.id);
       if (saved.error) throw saved.error;

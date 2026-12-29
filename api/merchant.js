@@ -231,7 +231,10 @@ module.exports = async (req, res) => {
       // A few refunds per request. The page keeps calling until none are left.
       const batch = many(await supabase.from('orders').select('*').eq('event_id', ev.id).eq('status', 'paid').order('created_at').limit(5));
       let failed = null;
-      for (const o of batch) { try { await refundOrder(supabase, o, user.email); } catch (e) { console.error('[entra] cancel refund:', o.id, e.message); failed = e.message; break; } }
+      for (const o of batch) {
+        try { await refundOrder(supabase, o, user.email); }
+        catch (e) { console.error('[entra] cancel refund:', o.id, e.message); failed = failed || e.message; }
+      }
       const { count } = await supabase.from('orders').select('id', { count: 'exact', head: true }).eq('event_id', ev.id).eq('status', 'paid');
       return ok(res, { remaining: count || 0, failed });
     }
