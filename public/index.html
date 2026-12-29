@@ -30,6 +30,8 @@
   <script src="/assets/pages/home.js" defer></script>
   <style>
     .hero-btns {
+      position: relative;
+      z-index: 10;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
@@ -40,6 +42,7 @@
     .hero-btns a {
       justify-content: center;
       text-align: center;
+      opacity: 1 !important;
     }
     @media (max-width: 639px) {
       .hero-btns a {
@@ -56,14 +59,14 @@
 <div id="nav"></div>
 <main id="main">
 <section id="hero" class="relative overflow-hidden" style="min-height:min(820px,calc(100svh - 64px));display:grid;align-items:center;background:#07040F">
-  <canvas id="field" class="absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
+  <canvas id="field" class="absolute inset-0 w-full h-full" style="z-index:0;pointer-events:none" aria-hidden="true"></canvas>
   <div class="wrap relative py-16 md:py-24 pointer-events-none" style="z-index:2">
     <h1 class="display">Sell tickets.<br/>Fill the room.</h1>
     <p class="lead mt-7 max-w-[33ch] !text-[clamp(18px,2vw,22px)] !text-white/90">Create your event, take payments and check guests in. No code needed.</p>
     <div class="hero-btns">
       <a class="btn btn-volt" href="/merchant/login?new=1">Start selling</a>
-      <a class="btn btn-ghost !bg-ink/70" href="/contact?type=sales">Contact sales</a>
-      <a class="btn btn-ghost !bg-ink/70" href="/downloads/entra.apk" download="ENTRA.apk">Download Android App</a>
+      <a class="btn btn-ghost !bg-ink/90" href="/contact?type=sales">Contact sales</a>
+      <a class="btn btn-ghost !bg-ink/90" href="/downloads/entra.apk" download="ENTRA.apk">Download Android App</a>
     </div>
   </div>
 </section>
@@ -130,7 +133,3 @@
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
-
-
-
-
