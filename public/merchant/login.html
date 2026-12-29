@@ -22,9 +22,25 @@
 <body data-nav="login">
 <div id="nav"></div>
 <main id="main">
-<div class="grid lg:grid-cols-2" style="min-height:calc(100svh - 65px)"><div class="px-6 py-14 grid place-items-center"><div class="w-full max-w-[420px]" id="auth"></div></div><div class="hidden lg:block relative overflow-hidden" id="art" aria-hidden="true"></div></div>
+<div class="grid lg:grid-cols-2" style="min-height:calc(100svh - 65px)">
+  <div class="px-5 py-10 sm:px-6 sm:py-14 grid place-items-center">
+    <div class="w-full max-w-[420px]" id="auth"></div>
+  </div>
+  <div class="relative overflow-hidden bg-[#07040F] min-h-[220px] sm:min-h-[300px] lg:min-h-0" aria-hidden="true">
+    <video
+      src="/assets/entra-events.mp4"
+      autoplay
+      loop
+      muted
+      playsinline
+      class="absolute inset-0 h-full w-full object-cover"
+    ></video>
+    <div class="absolute inset-0 bg-[#07040F]/20 pointer-events-none"></div>
+  </div>
+</div>
 </main>
 <div id="footer"></div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
+
