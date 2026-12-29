@@ -26,16 +26,18 @@
   <div class="px-5 py-10 sm:px-6 sm:py-14 grid place-items-center">
     <div class="w-full max-w-[420px]" id="auth"></div>
   </div>
-  <div class="relative overflow-hidden bg-[#07040F] min-h-[220px] sm:min-h-[300px] lg:min-h-0" aria-hidden="true">
+  <div class="relative overflow-hidden bg-[#07040F] min-h-[240px] sm:min-h-[320px] lg:min-h-full w-full h-full" aria-hidden="true">
+    <div id="art" class="hidden"></div>
     <video
       src="/assets/entra-events.mp4"
       autoplay
       loop
       muted
       playsinline
-      class="absolute inset-0 h-full w-full object-cover"
+      class="w-full h-full object-cover"
+      style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"
     ></video>
-    <div class="absolute inset-0 bg-[#07040F]/20 pointer-events-none"></div>
+    <div class="absolute inset-0 bg-[#07040F]/20 pointer-events-none" style="position:absolute;inset:0"></div>
   </div>
 </div>
 </main>
@@ -43,4 +45,5 @@
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
+
 
