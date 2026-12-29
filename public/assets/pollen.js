@@ -25,11 +25,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const small = W < 760;
-const gap = small ? 32 : 38;
-const cx = small ? W * 0.5 : W * 0.72;
-const cy = small ? H * 0.85 : H * 1.03; // pulls the arcs up slightly on mobile
-const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap; // ensures arcs reach all the way to the top
-
+      const gap = small ? 32 : 38;
+      const cx = small ? W * 0.5 : W * 0.72;
+      const cy = small ? H * 0.85 : H * 1.03;
+      const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap;
+      const span = small ? Math.PI * 2 : Math.PI; // full ring on mobile so no gap below cy
 
       seats = [];
       fibres = [];
@@ -37,13 +37,13 @@ const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap;
       let before = [];
 
       for (let r = gap * 2.6, row = 0; r < far; r += gap, row++) {
-        const n = Math.max(6, Math.round((Math.PI * r) / gap));
+        const n = Math.max(6, Math.round((span * r) / gap));
         const now = [];
         let prev = null;
         for (let i = 0; i <= n; i++) {
           const t = i / n;
-          const a = Math.PI + Math.PI * t;
-          const aisle = Math.abs(((t * 7 + 0.5) % 1) - 0.5) * (Math.PI * r) / 7 < gap * 0.5;
+          const a = Math.PI + span * t;
+          const aisle = Math.abs(((t * 7 + 0.5) % 1) - 0.5) * (span * r) / 7 < gap * 0.5;
           const hx = cx + Math.cos(a) * r;
           const hy = cy + Math.sin(a) * r;
           if (aisle || hx < -gap || hx > W + gap || hy < -gap || hy > H + gap) {
@@ -336,3 +336,4 @@ const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap;
     go();
   };
 })();
+
