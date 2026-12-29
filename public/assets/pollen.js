@@ -25,10 +25,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const small = W < 760;
-      const gap = small ? 32 : 38;
-      const cx = small ? W * 0.5 : W * 0.72;
-      const cy = small ? H * 1.02 : H * 1.03;
-      const far = Math.hypot(Math.max(cx, W - cx), cy) + gap;
+const gap = small ? 32 : 38;
+const cx = small ? W * 0.5 : W * 0.72;
+const cy = small ? H * 0.85 : H * 1.03; // pulls the arcs up slightly on mobile
+const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap; // ensures arcs reach all the way to the top
+
 
       seats = [];
       fibres = [];
