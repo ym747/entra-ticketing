@@ -56,12 +56,13 @@
 <section class="wrap pt-14">
   <h1 class="h1">Find your next night out</h1>
   <p class="lead mt-4 max-w-[54ch]">Live events across Malaysia — concerts, combat sports, conferences, theatre, nightlife and workshops. Tickets include a unique QR code and ten-character backup code.</p>
+
   <div class="flex flex-wrap gap-3 mt-8">
     <label class="sr-only" for="d-q">Search</label>
     <input class="input !w-auto flex-1 min-w-[230px]" id="d-q" type="search" placeholder="Search by event, venue or city"/>
     <label class="sr-only" for="d-cat">Kind of event</label>
     <select class="select !w-auto min-w-[230px] flex-1 sm:flex-none" id="d-cat">
-      <option value="">All events</option>
+      <option value="">Every kind of event</option>
       <option value="Concerts &amp; Festivals">Concerts &amp; Festivals</option>
       <option value="Combat Sports &amp; Athletics">Combat Sports &amp; Athletics</option>
       <option value="Conferences &amp; Expos">Conferences &amp; Expos</option>
@@ -70,10 +71,17 @@
       <option value="Workshops &amp; Creator Events">Workshops &amp; Creator Events</option>
     </select>
   </div>
-  <div id="d-list" class="mt-9" aria-live="polite">
+
+  <div id="d-events" class="mt-9" aria-live="polite">
+    <div class="panel p-6 sm:p-8">
+      <p class="muted m-0">Loading live events…</p>
+    </div>
+  </div>
+
+  <div id="d-list" class="mt-12">
     <div class="panel p-6 sm:p-8">
       <h2 class="h3 m-0">Browse live events by category</h2>
-      <p class="muted mt-2">The event list loads here. Public organizer onboarding begins at the April 2027 public launch, with closed pilot events running from January 2027.</p>
+      <p class="muted mt-2">Closed pilot events start from January 2027. Public organizer onboarding opens at the April 2027 public launch.</p>
       <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-4 mt-6">
         <a class="card p-5 block text-white no-underline" href="/discover?category=Concerts%20%26%20Festivals">
           <strong class="block text-[17px]">Concerts &amp; Festivals</strong>
