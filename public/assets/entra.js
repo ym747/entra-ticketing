@@ -211,7 +211,7 @@
       <div><a class="brand" href="/">${MARK}ENTRA</a><p class="muted mt-4 max-w-[34ch]">Ticketing for live events in Malaysia. Payments are handled by Stripe.</p></div>
       ${col('Buy tickets', [['/discover', 'Events'], ['/ticket', 'My tickets'], ['/login', 'Sign in']])}
       ${col('Sell tickets', [['/merchant/login', 'Organizer sign in'], ['/demo', 'How it works'], ['/pricing', 'Pricing'], ['/scanner', 'Gate scanner']])}
-      ${col('ENTRA', [['/contact?type=sales', 'Contact sales'], ['/contact?type=support', 'Get help'], ['/developers', 'Developers'], ['/legal', 'Terms and privacy']])}
+      ${col('ENTRA', [['/contact?type=sales', 'Contact sales'], ['/contact?type=support', 'Get help'], ['/developers', 'Developers'], ['/help', 'Help & FAQ'], ['/legal', 'Terms and privacy']])}
       </div><div class="wrap mt-12 muted small">© ${new Date().getFullYear()} ENTRA</div></footer>`);
   }
 
