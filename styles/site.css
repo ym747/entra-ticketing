@@ -270,3 +270,62 @@ input[type=range] { accent-color: var(--volt); width: 100%; height: 28px; cursor
   }
 }
 /* --- end Move #4 --- */
+
+/* --- Move #5: editorial display serif + mono numbers --- */
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/instrument-serif-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/instrument-serif-latin-400-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/assets/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+
+/* Editorial serif for hero & section headings; Space Grotesk stays for UI/body */
+.display,
+.h1,
+.h2 {
+  font-family: 'Instrument Serif', 'Space Grotesk', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+.display {
+  line-height: 0.96;
+}
+.h1 {
+  line-height: 1.02;
+}
+.h2 {
+  line-height: 1.06;
+}
+
+/* Mono for prices, counts, codes, and ticket numbers */
+.num,
+.mono,
+code,
+kbd,
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+/* --- end Move #5 --- */
