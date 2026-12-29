@@ -217,6 +217,28 @@
     document.head.append(st);
   }
 
+  // --- Accessibility & mobile polish ---
+  if (!document.getElementById('entra-a11y-style')) {
+    const st = document.createElement('style');
+    st.id = 'entra-a11y-style';
+    st.textContent = `
+      :focus-visible { outline: 2px solid #E8FF5A; outline-offset: 3px; }
+      @media (max-width: 639px) {
+        .btn { min-height: 44px; }
+        .input, .select { min-height: 44px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    `;
+    document.head.append(st);
+  }
+
   // ---------- header and footer ----------
   const MARK = new Safe('<svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 14h44a5 5 0 0 1 5 5v6.500a6.500 6.500 0 0 0 0 13V45a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5v-6.500a6.500 6.500 0 0 0 0-13V19a5 5 0 0 1 5-5z" fill="#FF4F5E"/><path d="M43 19.500v25" stroke="#07040F" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 8.200"/><path d="m16.500 32.500 6 6L33 27" stroke="#07040F" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>');
   const PAGES = [['/discover', 'Events', 'discover'], ['/demo', 'How it works', 'demo'], ['/pricing', 'Pricing', 'pricing'], ['/solutions', 'Solutions', 'solutions'], ['/contact', 'Contact', 'contact']];
@@ -253,7 +275,8 @@
   function footer() {
     const host = $('#footer');
     if (!host || portal !== 'buyer') return;
-    const col = (title, list) => html`<div><div class="font-semibold text-white mb-3">${title}</div><div class="grid gap-2.5">${list.map(([h, l]) => html`<a href="${h}">${l}</a>`)}</div></div>`;
+    const col = (title, list) => html`<div><div class="font-semibold text-white mb-3">${title}</div><div class="grid gap-2.5">${list.map(([h, l]) => html`<a href="${h}" ${/^https?:/.test(h) ? new Safe('target="_blank" rel="noopener"') : ''}>${l}</a>`)}</div></div>`;
+    const waUrl = (window.ENTRA_CONFIG && window.ENTRA_CONFIG.WHATSAPP_URL) || 'https://wa.me/60182128124';
     put(host, html`<footer class="site-foot no-print"><div class="wrap grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
       <div><a class="brand" href="/">${MARK}ENTRA</a><p class="muted mt-4 max-w-[34ch]">Ticketing for live events in Malaysia. Payments are handled by Stripe.</p></div>
       ${col('Buy tickets', [['/discover', 'Events'], ['/ticket', 'My tickets'], ['/login', 'Sign in']])}
