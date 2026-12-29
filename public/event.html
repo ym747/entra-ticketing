@@ -20,11 +20,51 @@
   <script src="/assets/pages/event.js" defer></script>
 </head>
 <body data-nav="">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
-<div id="held" class="no-print"></div><div id="event"><div class="loading"><span class="spin"></span>Opening the event</div></div>
+<div id="held" class="no-print"></div>
+<div id="event">
+  <div class="wrap pt-16">
+    <p class="muted">Opening the event…</p>
+    <noscript>
+      <div class="panel p-6 mt-4">
+        <h1 class="h2 m-0">This event page needs JavaScript</h1>
+        <p class="muted mt-2">Please switch JavaScript on to view seats, pricing and checkout.</p>
+        <p class="muted mt-2">You can also <a class="link" href="/discover">browse events</a>, <a class="link" href="/ticket">open your tickets</a>, or <a class="link" href="/contact?type=support">contact support</a>.</p>
+      </div>
+    </noscript>
+  </div>
+</div>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>

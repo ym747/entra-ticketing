@@ -23,15 +23,84 @@
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
   <script src="/assets/pages/discover.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Events on ENTRA",
+    "url": "https://entra.sbs/discover",
+    "description": "Find live events in Malaysia and get your tickets in a minute.",
+    "inLanguage": "en-MY",
+    "potentialAction": {
+      "@type": "SearchAction",
+      "target": "https://entra.sbs/discover?q={search_term_string}",
+      "query-input": "required name=search_term_string"
+    }
+  }
+  </script>
 </head>
 <body data-nav="discover">
-<div id="nav"></div>
+<div id="nav">
+  <nav class="wrap" style="padding:12px 16px;display:flex;gap:14px;flex-wrap:wrap;font-size:14px" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/discover" aria-current="page">Events</a>
+    <a href="/demo">How it works</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/solutions">Solutions</a>
+    <a href="/contact">Contact</a>
+    <a href="/ticket">My tickets</a>
+    <a href="/merchant/login?new=1">Start selling</a>
+  </nav>
+</div>
 <main id="main">
-<section class="wrap pt-14"><h1 class="h1">Find your next night out</h1>
-  <div class="flex flex-wrap gap-3 mt-8"><label class="sr-only" for="d-q">Search</label><input class="input !w-auto flex-1 min-w-[230px]" id="d-q" type="search" placeholder="Search by event, venue or city"/><label class="sr-only" for="d-cat">Kind of event</label><select class="select !w-auto min-w-[230px] flex-1 sm:flex-none" id="d-cat"></select></div>
-  <div id="d-list" class="mt-9" aria-live="polite"></div></section>
+<section class="wrap pt-14">
+  <h1 class="h1">Find your next night out</h1>
+  <p class="lead mt-4 max-w-[54ch]">Live events across Malaysia — concerts, combat sports, conferences, theatre, nightlife and workshops. Tickets include a unique QR code and ten-character backup code.</p>
+  <div class="flex flex-wrap gap-3 mt-8">
+    <label class="sr-only" for="d-q">Search</label>
+    <input class="input !w-auto flex-1 min-w-[230px]" id="d-q" type="search" placeholder="Search by event, venue or city"/>
+    <label class="sr-only" for="d-cat">Kind of event</label>
+    <select class="select !w-auto min-w-[230px] flex-1 sm:flex-none" id="d-cat">
+      <option value="">All events</option>
+      <option value="Concerts &amp; Festivals">Concerts &amp; Festivals</option>
+      <option value="Combat Sports &amp; Athletics">Combat Sports &amp; Athletics</option>
+      <option value="Conferences &amp; Expos">Conferences &amp; Expos</option>
+      <option value="Nightlife &amp; Clubs">Nightlife &amp; Clubs</option>
+      <option value="Theatre &amp; Performing Arts">Theatre &amp; Performing Arts</option>
+      <option value="Workshops &amp; Creator Events">Workshops &amp; Creator Events</option>
+    </select>
+  </div>
+  <div id="d-list" class="mt-9" aria-live="polite">
+    <div class="panel p-6 sm:p-8">
+      <h2 class="h3 m-0">Browse live events</h2>
+      <p class="muted mt-2">The event list loads here. Public organizer onboarding begins at the April 2027 public launch, with closed pilot events running from January 2027.</p>
+      <div class="flex flex-wrap gap-3 mt-5">
+        <a class="btn btn-volt" href="/#waitlist">Join the pilot</a>
+        <a class="btn btn-ghost" href="/solutions">Browse event categories</a>
+        <a class="btn btn-ghost" href="/demo">Try the interactive demo</a>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
-<div id="footer"></div>
+<div id="footer">
+  <footer class="wrap" style="padding:24px 16px;font-size:14px">
+    <nav style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px" aria-label="Footer navigation">
+      <a href="/discover">Events</a>
+      <a href="/ticket">My tickets</a>
+      <a href="/login">Sign in</a>
+      <a href="/merchant/login">Organizer sign in</a>
+      <a href="/demo">How it works</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/scanner">Gate scanner</a>
+      <a href="/contact?type=sales">Contact sales</a>
+      <a href="/contact?type=support">Get help</a>
+      <a href="/developers">Developers</a>
+      <a href="/legal">Terms and privacy</a>
+    </nav>
+    <p style="margin:0">ENTRA — Ticketing for live events in Malaysia. Payments are handled by Stripe. ENTRA never holds funds or stores card numbers.</p>
+  </footer>
+</div>
 <noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
