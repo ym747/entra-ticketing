@@ -14,10 +14,10 @@
     put('#d-list', list.length ? html`<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-11">${list.map(card)}</div>`
       : events.length ? html`<div class="panel p-10 text-center"><h2 class="h3 !text-[22px]">Nothing matches that</h2><p class="muted mt-2">Try another word, or look at every kind of event.</p><button type="button" class="btn btn-ghost mt-3" id="d-clear">Show all events</button></div>`
       : html`<div class="panel p-10 sm:p-14 text-center"><h2 class="h2">The first events arrive soon</h2><p class="lead mt-3">ENTRA opens to its first organizers in January 2027.</p><div class="flex flex-wrap justify-center gap-3 mt-7"><a class="btn btn-volt" href="/merchant/login">Sell your own event</a><a class="btn btn-ghost" href="/demo">See how it works</a></div></div>`);
-    const c = $('#d-clear'); if (c) c.onclick = () => { $('#d-q').value = ''; $('#d-cat').value = cat = ''; draw(); };
+    const c = $('#d-clear'); if (c) c.onclick = () => { $('#d-q').value = ''; $('#d-cat').value = cat = ''; history.replaceState(null, '', location.pathname); draw(); };
   }
   $('#d-q').addEventListener('input', draw);
   $('#d-cat').addEventListener('change', (e) => { cat = e.target.value; history.replaceState(null, '', cat ? '?category=' + encodeURIComponent(cat) : location.pathname); draw(); });
-  put('#d-list', html`<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">${[1, 2, 3].map(() => html`<div class="skel" style="aspect-ratio:4/3"></div>`)}</div>`);
+  put('#d-list', html`<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">${[1, 2, 3].map(() => html`<div class="skel" style="aspect-ratio:16/9"></div>`)}</div>`);
   api('public?action=events').then((d) => { events = d.events; draw(); }).catch((e) => put('#d-list', html`<div class="notice notice-signal">${e.message} <a class="link" href="">Try again</a></div>`));
 })();

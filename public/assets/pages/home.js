@@ -5,9 +5,27 @@
   ENTRA.pollen($('#field'), $('#hero'));
   ENTRA.demo($('#demo'), 'buyer');
 
-  const when = new Date(Date.now() + 40 * 864e5); when.setUTCHours(12, 0, 0, 0);
-  put('#hero-pass', ENTRA.pass({ tier_name: 'Front standing', code: 'K7RWM4XH2P', qr_hash: 'ENTRA SAMPLE K7RWM4XH2P', status: 'valid' }, { title: 'Night Garden Festival', organizer: 'Sample Organizer', event_date: when.toISOString() }, 0, 1));
+  const when = ENTRA.sampleDate ? ENTRA.sampleDate() : new Date(Date.now() + 30 * 864e5).toISOString();
+  put('#hero-pass', ENTRA.pass({ tier_name: 'Front standing', code: 'K7RWM4XH2P', qr_hash: 'ENTRA SAMPLE K7RWM4XH2P', status: 'valid' }, { title: 'Night Garden Festival', organizer: 'Sample Organizer', event_date: when }, 0, 1));
   ENTRA.drawCodes($('#hero-pass'));
+
+  const apk = $('#apk-link');
+  if (apk) apk.addEventListener('click', (e) => {
+    e.preventDefault();
+    ENTRA.modal({
+      title: 'ENTRA for Android (APK)',
+      body: html`<div class="grid gap-4">
+        <p class="muted m-0">Direct install package for Android devices while the Play Store listing is pending. Installs the ENTRA web app for checking tickets and managing events.</p>
+        <dl class="card p-4 m-0 grid gap-2 small">
+          <div class="flex justify-between gap-4"><dt class="muted">File</dt><dd class="m-0 font-medium text-white">ENTRA.apk</dd></div>
+          <div class="flex justify-between gap-4"><dt class="muted">Size</dt><dd class="m-0 font-medium text-white num">1.3 MB</dd></div>
+          <div class="grid gap-1 pt-2 border-t border-white/10"><dt class="muted">SHA-256</dt><dd class="m-0 font-mono text-[12px] break-all text-lavender select-all">c14589307da0728b3232ae7c1e88da0c2ef4d12ad63341ce6f29136fb371f7ce</dd></div>
+        </dl>
+        <p class="hint !mt-0">Android will ask you to allow installs from your browser because this file is downloaded directly from entra.sbs. You can also use ENTRA in any mobile browser without installing anything.</p>
+        <div class="flex flex-wrap gap-3 justify-end mt-1"><button type="button" class="btn btn-ghost" data-close>Cancel</button><a class="btn btn-volt" href="/downloads/entra.apk" download="ENTRA.apk">Download ENTRA.apk</a></div>
+      </div>`,
+    });
+  });
 
   // A map you can press. The two sides have numbered seats, the rest is standing.
   const aisle = (n, c) => Array.from({ length: n }, (_, r) => `${r}-${c}`), side = (id, zone, x) => ({ id, zone, color: '#B9B2F0', tier_id: 'b', x, y: 24, w: 20, h: 52, seats: { rows: 16, cols: 9, row0: 0, seat0: 1, off: aisle(16, 4) } });

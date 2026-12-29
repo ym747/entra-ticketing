@@ -3,10 +3,11 @@
   'use strict';
   const { html, put, $, qs, api, store, safeNext } = ENTRA;
   const staff = !!qs('staff'); // the link in a team invitation
+  const forScanner = !staff && /^\/scanner(?:[?#]|$)/.test(qs('next') || '');
   const doc = (id, name) => html`<a class="link" href="/legal#${id}" target="_blank" rel="noopener">${name}</a>`, basic = html`I accept the ${doc('terms', 'Terms of Service')} and the ${doc('privacy', 'Privacy notice')}.`;
-  put('#art', ENTRA.poster('organizers on stage'));
+  put('#art', ENTRA.poster(forScanner ? 'gate scanner' : 'organizers on stage'));
   ENTRA.signIn($('#auth'), {
-    title: staff ? 'Join your team' : 'Sign in to sell', lead: staff ? 'New here? Choose New account and use the email your invitation was sent to.' : 'For organizers, managers, finance and gate staff.',
+    title: staff ? 'Join your team' : forScanner ? 'Gate scanner sign in' : 'Sign in to sell', lead: staff ? 'New here? Choose New account and use the email your invitation was sent to.' : forScanner ? 'Check guests in with any phone camera, even without a signal. Sign in as an organizer, manager or gate staff.' : 'For organizers, managers, finance and gate staff.',
     signupTitle: staff ? 'Create your sign-in' : 'Start selling', signupLead: staff ? 'Use the email your invitation was sent to.' : 'Pick a plan now. You can change it whenever you like.',
     google: true, signup: true, need2fa: true, plans: !staff, note: html`Looking for tickets you bought? <a class="link" href="/ticket">My tickets</a>`,
     kind: staff ? 'staff' : 'merchant',

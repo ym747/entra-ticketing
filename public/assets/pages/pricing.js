@@ -9,7 +9,7 @@
   function period(p) {
     $$('button', seg).forEach((b) => { const pick = b.dataset.period === p; b.setAttribute('aria-pressed', String(pick)); b.className = `border-0 rounded-[8px] px-3.5 py-2 text-[14.5px] font-medium cursor-pointer font-[inherit] ${pick ? 'bg-ink text-white' : 'bg-transparent text-black/70'}`; });
     $('#premium-price').textContent = plain(p === 'year' ? month : pm.monthly_price_cents);
-    $('#period-note').textContent = p === 'year' ? `${plain(pm.yearly_price_cents)} once a year.${save > 0 ? ` You save ${plain(save)}.` : ''}` : 'Paid every month. Stop whenever you like.';
+    $('#period-note').textContent = p === 'year' ? `${plain(pm.yearly_price_cents)} once a year.${save > 0 ? ` You save ${plain(save)} vs ${plain(pm.monthly_price_cents)}/month.` : ''}` : 'Paid every month. Stop whenever you like.';
     $('#go-premium').href = `/merchant/login?plan=premium&period=${p}`;
   }
   seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) period(b.dataset.period); });
@@ -31,7 +31,7 @@
       <div class="flex gap-[3px] mt-5" role="img" aria-label="${fmtRM(m.receive)} to you, ${fmtRM(m.stripe)} to Stripe, ${fmtRM(m.entra)} to ENTRA"><div class="h-[28px] rounded-[4px]" style="background:#E8FF5A;width:${w(m.receive)}"></div><div class="h-[28px] rounded-[4px]" style="background:#7C8CFF;width:${w(m.stripe)}"></div><div class="h-[28px] rounded-[4px]" style="background:#B9B2F0;width:${w(m.entra)}"></div></div>
       <div class="flex flex-wrap gap-x-7 gap-y-2 mt-3 mb-6 small">${key('#E8FF5A', 'You')}${key('#7C8CFF', 'Stripe')}${key('#B9B2F0', 'ENTRA')}</div>
       ${row('Buyer pays', fmtRM(m.total), payer === 'buyer' ? `${fmtRM(cents)} and a ${fmtRM(m.buyer_fee)} booking fee` : 'Exactly your price')}${row('Stripe', fmtRM(m.stripe), 'Malaysian card')}${row('ENTRA', fmtRM(m.entra), feeText(P[plan].rate))}${row(`To you for ${plural(n, 'ticket')}`, fmtRM(total), plan === 'premium' ? `After ${plain(month)} for the plan, paid yearly` : over ? `Free stops at ${fmtNum(cap)} tickets in total` : false)}
-      <p class="mt-5 mb-0 ${plan === 'free' ? 'text-white' : 'muted'}">${plan === 'free' ? `On Premium, ENTRA takes ${fmtRM(gap)} less from this ticket. That covers the plan after ${plural(Math.ceil(month / gap), 'ticket')} a month.` : `That is ${fmtRM(gap)} less for ENTRA than on Free.`}</p>`);
+      <p class="mt-5 mb-0 ${plan === 'free' ? 'text-white' : 'muted'}">${gap === 0 ? 'ENTRA takes the same fee on both plans for this ticket price.' : plan === 'free' ? `On Premium, ENTRA takes ${fmtRM(gap)} less from this ticket. That covers the yearly plan rate after ${plural(Math.ceil(month / gap), 'ticket')} a month.` : `That is ${fmtRM(gap)} less per ticket for ENTRA than on Free (${fmtRM(gap * n)} on ${plural(n, 'ticket')}).`}</p>`);
   }
   on($('#calc'), 'click', '#k-plan button', (b) => { plan = b.dataset.k; draw(); });
   on($('#calc'), 'click', '#k-payer button', (b) => { payer = b.dataset.k; draw(); });

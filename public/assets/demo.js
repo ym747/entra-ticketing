@@ -107,6 +107,7 @@
     go(seed ? 1 : 0);
   }
 
+  ENTRA.sampleDate = soon;
   ENTRA.organizerFlow = organizer;
   ENTRA.demo = function (host, side) {
     put(host, html`<div class="seg" role="tablist" aria-label="Choose a side"><button type="button" role="tab" data-side="buyer">Buying a ticket</button><button type="button" role="tab" data-side="organizer">Running the event</button></div>
