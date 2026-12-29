@@ -178,6 +178,77 @@
         to { opacity: 1; transform: translateY(0); filter: blur(0); }
       }
     }
+
+    /* --- Move #3: live pulse ticker under hero --- */
+    .pulse-strip {
+      position: relative;
+      z-index: 3;
+      overflow: hidden;
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(11, 8, 22, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 6%, #000 94%, transparent 100%);
+    }
+    .pulse-track {
+      display: flex;
+      width: max-content;
+      animation: pulseScroll 38s linear infinite;
+      will-change: transform;
+    }
+    .pulse-strip:hover .pulse-track {
+      animation-play-state: paused;
+    }
+    .pulse-group {
+      display: flex;
+      align-items: center;
+      flex: none;
+      padding: 0.78rem 0;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.74);
+    }
+    .pulse-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.62rem;
+      padding: 0 1.6rem;
+      color: inherit;
+      text-decoration: none;
+    }
+    a.pulse-item:hover {
+      color: #ffffff;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #E8FF5A;
+      box-shadow: 0 0 10px rgba(232, 255, 90, 0.75);
+      flex: none;
+    }
+    .pulse-dot.signal {
+      background: #FF4F5E;
+      box-shadow: 0 0 10px rgba(255, 79, 94, 0.75);
+    }
+    .pulse-dot.lav {
+      background: #B9B2F0;
+      box-shadow: 0 0 10px rgba(185, 178, 240, 0.75);
+    }
+    @keyframes pulseScroll {
+      from { transform: translate3d(0, 0, 0); }
+      to   { transform: translate3d(-50%, 0, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-track { animation: none; width: auto; flex-wrap: wrap; }
+      .pulse-group[aria-hidden="true"] { display: none; }
+      .pulse-group { flex-wrap: wrap; white-space: normal; row-gap: 0.4rem; }
+    }
   </style>
 </head>
 <body data-nav="home">
@@ -213,6 +284,27 @@
     <p class="mt-2 mb-0 text-[14px] text-white/70 relative pointer-events-auto" style="z-index:10">On Android? <a class="link !text-lavender hover:!text-white" id="apk-link" href="/downloads/entra.apk" download="ENTRA.apk">Download the APK (1.3 MB)</a></p>
   </div>
 </section>
+
+<div class="pulse-strip" role="region" aria-label="ENTRA highlights">
+  <div class="pulse-track">
+    <div class="pulse-group">
+      <span class="pulse-item" id="pulse-live"><span class="pulse-dot"></span><span data-pulse-label>Closed pilot · January 2027 · Malaysia</span></span>
+      <a class="pulse-item" href="/pricing"><span class="pulse-dot lav"></span>Free plan RM 0/month</a>
+      <a class="pulse-item" href="/demo"><span class="pulse-dot"></span>Offline gate scanner</a>
+      <a class="pulse-item" href="/solutions"><span class="pulse-dot signal"></span>Numbered seats &amp; standing zones</a>
+      <a class="pulse-item" href="/discover"><span class="pulse-dot lav"></span>PDF + QR + 10-char backup code</a>
+      <a class="pulse-item" href="/legal"><span class="pulse-dot"></span>Stripe direct payouts · ENTRA never holds funds</a>
+    </div>
+    <div class="pulse-group" aria-hidden="true">
+      <span class="pulse-item" id="pulse-live"><span class="pulse-dot"></span><span data-pulse-label>Closed pilot · January 2027 · Malaysia</span></span>
+      <a class="pulse-item" href="/pricing"><span class="pulse-dot lav"></span>Free plan RM 0/month</a>
+      <a class="pulse-item" href="/demo"><span class="pulse-dot"></span>Offline gate scanner</a>
+      <a class="pulse-item" href="/solutions"><span class="pulse-dot signal"></span>Numbered seats &amp; standing zones</a>
+      <a class="pulse-item" href="/discover"><span class="pulse-dot lav"></span>PDF + QR + 10-char backup code</a>
+      <a class="pulse-item" href="/legal"><span class="pulse-dot"></span>Stripe direct payouts · ENTRA never holds funds</a>
+    </div>
+  </div>
+</div>
 
 <section class="wrap pt-24" id="try">
   <h2 class="h2">Try it from both sides</h2>

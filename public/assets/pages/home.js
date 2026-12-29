@@ -40,6 +40,26 @@
     });
   });
 
+  // Live pulse ticker: swap in real event counts once events are on sale
+  const pulseLabel = document.querySelector('[data-pulse-label]');
+  if (pulseLabel) {
+    fetch('/api/public?action=events')
+      .then((r) => r.json())
+      .then((res) => {
+        const list = (res && res.data && res.data.events) || [];
+        if (!list.length) return;
+        const n = list.length;
+        pulseLabel.textContent = n + ' live event' + (n === 1 ? '' : 's') + ' on sale now';
+        const host = document.getElementById('pulse-live');
+        if (host) {
+          host.setAttribute('href', '/discover');
+          host.style.cursor = 'pointer';
+          host.addEventListener('click', () => { location.href = '/discover'; });
+        }
+      })
+      .catch(() => {});
+  }
+
   // A map you can press. The two sides have numbered seats, the rest is standing.
   const aisle = (n, c) => Array.from({ length: n }, (_, r) => `${r}-${c}`), side = (id, zone, x) => ({ id, zone, color: '#B9B2F0', tier_id: 'b', x, y: 24, w: 20, h: 52, seats: { rows: 16, cols: 9, row0: 0, seat0: 1, off: aisle(16, 4) } });
   const zones = [{ id: 'z_1', zone: 'Ringside', color: '#E8FF5A', tier_id: 'a', x: 28, y: 28, w: 44, h: 13 }, side('z_2', 'West stand', 4), side('z_3', 'East stand', 76), { id: 'z_4', zone: 'Floor', color: '#FF8A5C', tier_id: 'c', x: 28, y: 46, w: 44, h: 22 }, { id: 'z_5', zone: 'Upper tier', color: '#7C8CFF', tier_id: 'd', x: 12, y: 81, w: 76, h: 14 }];
