@@ -3,6 +3,19 @@
   'use strict';
   const { $, html, put, api, toast, busy, EMAIL_RE } = ENTRA;
   ENTRA.pollen($('#field'), $('#hero'));
+
+  // Magnetic hero CTAs (desktop fine pointer only; respects reduced motion)
+  if (window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.hero-btns a').forEach((el) => {
+      el.addEventListener('mousemove', (e) => {
+        const r = el.getBoundingClientRect();
+        const x = ((e.clientX - r.left - r.width / 2) * 0.16).toFixed(1);
+        const y = ((e.clientY - r.top - r.height / 2) * 0.16).toFixed(1);
+        el.style.transform = `translate(${x}px, ${y}px)`;
+      });
+      el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+    });
+  }
   ENTRA.demo($('#demo'), 'buyer');
 
   const when = ENTRA.sampleDate ? ENTRA.sampleDate() : new Date(Date.now() + 30 * 864e5).toISOString();

@@ -144,6 +144,40 @@
         white-space: nowrap;
       }
     }
+
+    /* --- Move #1: hero grain, kinetic headline, magnetic buttons --- */
+    .hero-btns a {
+      transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s ease;
+      will-change: transform;
+    }
+    #hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: .055;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 160px 160px;
+    }
+    .kinetic .kw {
+      display: inline-block;
+      opacity: 1;
+      transform: none;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .kinetic .kw {
+        opacity: 0;
+        transform: translateY(20px);
+        filter: blur(5px);
+        animation: kwRise .68s cubic-bezier(.2, .75, .25, 1) forwards;
+        animation-delay: calc(var(--i, 0) * 75ms);
+      }
+      @keyframes kwRise {
+        to { opacity: 1; transform: translateY(0); filter: blur(0); }
+      }
+    }
   </style>
 </head>
 <body data-nav="home">
@@ -163,7 +197,13 @@
 <section id="hero" class="relative overflow-hidden">
   <canvas id="field" class="absolute inset-0 w-full h-full" style="z-index:0;pointer-events:none" aria-hidden="true"></canvas>
   <div class="wrap relative pointer-events-none" style="z-index:2">
-    <h1 class="display">Sell tickets.<br/>Fill the room.</h1>
+    <h1 class="display kinetic">
+      <span class="kw" style="--i:0">Sell</span>
+      <span class="kw" style="--i:1">tickets.</span><br/>
+      <span class="kw" style="--i:2">Fill</span>
+      <span class="kw" style="--i:3">the</span>
+      <span class="kw" style="--i:4">room.</span>
+    </h1>
     <p class="lead mt-6 max-w-[36ch] !text-[clamp(18px,2vw,22px)] !text-white/90">Create your event, take payments and check guests in across Malaysia. No code needed.</p>
     <div class="hero-btns">
       <a class="btn btn-volt" href="#waitlist">Join the pilot</a>
