@@ -7,4 +7,4 @@ Disallow: /login
 Disallow: /api/
 Allow: /
 
-Sitemap: https://entra.sbs/sitemap.xml
+Sitemap: https://entra.sbs/sitemap-2026.xml
