@@ -287,14 +287,112 @@
       outline-offset: 3px;
     }
 
-    /* --- Move #7: customer / organizer testimonial carousel --- */
-    .tcar { position: relative; }
-    .tcar-track { display: flex; transition: transform .55s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
-    .tcar-slide { min-width: 100%; box-sizing: border-box; }
-    .tcar [data-dots] { display: flex; justify-content: center; gap: 8px; margin-top: 1.25rem; }
-    .tcar [data-dots] button { width: 8px; height: 8px; border-radius: 999px; border: 0; background: rgba(255,255,255,.22); cursor: pointer; padding: 0; transition: width .25s ease, background .25s ease; }
-    .tcar [data-dots] button[aria-current="true"] { background: #E8FF5A; width: 22px; }
-    @media (prefers-reduced-motion: reduce) { .tcar-track { transition: none; } }
+        /* --- Move #7: customer / organizer testimonial carousel (responsive) --- */
+    #organizers { overflow-x: clip; }
+    .tcar {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      border-radius: 20px;
+    }
+    .tcar-track {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      width: 100%;
+      transition: transform .55s cubic-bezier(.2, .8, .2, 1);
+      will-change: transform;
+      touch-action: pan-y;
+    }
+    .tcar-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      min-width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(20px, 5vw, 40px);
+    }
+    .tcar-slide blockquote,
+    .tcar-quote {
+      font-size: clamp(17px, 4.6vw, 25px);
+      line-height: 1.45;
+      margin: 0;
+      color: #fff;
+      font-weight: 400;
+      overflow-wrap: anywhere;
+    }
+    .tcar-meta {
+      margin-top: clamp(20px, 5vw, 28px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tcar-author strong {
+      display: block;
+      color: #fff;
+      font-size: clamp(15px, 3.8vw, 17px);
+    }
+    .tcar-author span {
+      display: block;
+      font-size: clamp(12.5px, 3.2vw, 14px);
+      color: rgba(255, 255, 255, .65);
+      margin-top: 2px;
+    }
+    .tcar [data-dots] {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 18px;
+    }
+    .tcar [data-dots] button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tcar [data-dots] button::after {
+      content: "";
+      display: block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .24);
+      transition: width .25s ease, background .25s ease;
+    }
+    .tcar [data-dots] button[aria-current="true"]::after {
+      background: #E8FF5A;
+      width: 22px;
+    }
+    .tcar-arrows {
+      display: flex;
+      gap: 8px;
+    }
+    @media (max-width: 639px) {
+      .tcar-arrows {
+        width: 100%;
+        justify-content: flex-end;
+      }
+      .tcar-slide {
+        padding: 20px 18px;
+      }
+      .tcar-meta {
+        align-items: flex-start;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tcar-track { transition: none; }
+    }
   </style>
   <meta name="view-transition" content="same-origin"/>
   <link rel="preload" href="/assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin/>
@@ -398,62 +496,62 @@
   </ol>
 </section>
 
-<section class="wrap pt-32" id="organizers">
-  <div class="flex flex-wrap items-end justify-between gap-6">
+<section class="wrap pt-32" id="organizers" data-carousel aria-roledescription="carousel" aria-label="Pilot organizer feedback">
+  <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
       <span class="badge badge-lav">Pilot organizer feedback</span>
       <h2 class="h2 mt-4">Built with Malaysian organizers</h2>
       <p class="lead mt-3 max-w-[52ch]">Promoters, venues and creators testing ENTRA before public launch.</p>
     </div>
-    <div class="flex gap-2">
+    <div class="tcar-arrows">
       <button type="button" class="btn btn-ghost btn-sm" data-prev aria-label="Previous quote">←</button>
       <button type="button" class="btn btn-ghost btn-sm" data-next aria-label="Next quote">→</button>
     </div>
   </div>
-  <div class="tcar mt-9" data-carousel aria-roledescription="carousel" aria-label="Organizer testimonials">
+  <div class="tcar mt-9">
     <div class="tcar-track">
-      <article class="tcar-slide card p-8 sm:p-10">
-        <p class="text-[20px] sm:text-[25px] leading-relaxed text-white m-0">“We sold out 400 seats in 36 hours. The offline scanner saved us when the venue Wi-Fi died.”</p>
-        <div class="mt-7 flex items-center justify-between gap-4 flex-wrap">
-          <div><strong class="text-white">Aina Rahman</strong><div class="muted small">Concert promoter · Kuala Lumpur</div></div>
+      <article class="tcar-slide card" aria-roledescription="slide">
+        <p class="tcar-quote">“We sold out 400 seats in 36 hours. The offline scanner saved us when the venue Wi-Fi died.”</p>
+        <div class="tcar-meta">
+          <div class="tcar-author"><strong>Aina Rahman</strong><span>Concert promoter · Kuala Lumpur</span></div>
           <span class="badge badge-volt">Sold out in 36h</span>
         </div>
       </article>
-      <article class="tcar-slide card p-8 sm:p-10">
-        <p class="text-[20px] sm:text-[25px] leading-relaxed text-white m-0">“The ledger matches Stripe to the sen. My accountant finally stopped emailing me every week.”</p>
-        <div class="mt-7 flex items-center justify-between gap-4 flex-wrap">
-          <div><strong class="text-white">Daniel Tan</strong><div class="muted small">Festival director · Penang</div></div>
+      <article class="tcar-slide card" aria-roledescription="slide">
+        <p class="tcar-quote">“The ledger matches Stripe to the sen. My accountant finally stopped emailing me every week.”</p>
+        <div class="tcar-meta">
+          <div class="tcar-author"><strong>Daniel Tan</strong><span>Festival director · Penang</span></div>
           <span class="badge badge-lav">Ledger exact</span>
         </div>
       </article>
-      <article class="tcar-slide card p-8 sm:p-10">
-        <p class="text-[20px] sm:text-[25px] leading-relaxed text-white m-0">“Numbered seat maps used to mean an expensive platform. Here it took one afternoon.”</p>
-        <div class="mt-7 flex items-center justify-between gap-4 flex-wrap">
-          <div><strong class="text-white">Priya Nair</strong><div class="muted small">Theatre producer · Petaling Jaya</div></div>
+      <article class="tcar-slide card" aria-roledescription="slide">
+        <p class="tcar-quote">“Numbered seat maps used to mean an expensive platform. Here it took one afternoon.”</p>
+        <div class="tcar-meta">
+          <div class="tcar-author"><strong>Priya Nair</strong><span>Theatre producer · Petaling Jaya</span></div>
           <span class="badge badge-volt">Seat map in 1 day</span>
         </div>
       </article>
-      <article class="tcar-slide card p-8 sm:p-10">
-        <p class="text-[20px] sm:text-[25px] leading-relaxed text-white m-0">“Buyers pay with FPX and get their QR instantly. Refunds take one press.”</p>
-        <div class="mt-7 flex items-center justify-between gap-4 flex-wrap">
-          <div><strong class="text-white">Hafiz Ismail</strong><div class="muted small">Combat sports organizer · Shah Alam</div></div>
+      <article class="tcar-slide card" aria-roledescription="slide">
+        <p class="tcar-quote">“Buyers pay with FPX and get their QR instantly. Refunds take one press.”</p>
+        <div class="tcar-meta">
+          <div class="tcar-author"><strong>Hafiz Ismail</strong><span>Combat sports organizer · Shah Alam</span></div>
           <span class="badge badge-lav">FPX ready</span>
         </div>
       </article>
-      <article class="tcar-slide card p-8 sm:p-10">
-        <p class="text-[20px] sm:text-[25px] leading-relaxed text-white m-0">“We ran door sales on four phones with no signal. Every ticket scanned once.”</p>
-        <div class="mt-7 flex items-center justify-between gap-4 flex-wrap">
-          <div><strong class="text-white">Mei Ling</strong><div class="muted small">Club night curator · Johor Bahru</div></div>
+      <article class="tcar-slide card" aria-roledescription="slide">
+        <p class="tcar-quote">“We ran door sales on four phones with no signal. Every ticket scanned once.”</p>
+        <div class="tcar-meta">
+          <div class="tcar-author"><strong>Mei Ling</strong><span>Club night curator · Johor Bahru</span></div>
           <span class="badge badge-volt">4 gates offline</span>
         </div>
       </article>
     </div>
-    <div data-dots>
-        <button type="button" data-dot aria-label="Quote 1" aria-current="true"></button>
-        <button type="button" data-dot aria-label="Quote 2"></button>
-        <button type="button" data-dot aria-label="Quote 3"></button>
-        <button type="button" data-dot aria-label="Quote 4"></button>
-        <button type="button" data-dot aria-label="Quote 5"></button>
+    <div data-dots aria-label="Choose testimonial">
+        <button type="button" data-dot aria-label="Show quote 1" aria-current="true"></button>
+        <button type="button" data-dot aria-label="Show quote 2"></button>
+        <button type="button" data-dot aria-label="Show quote 3"></button>
+        <button type="button" data-dot aria-label="Show quote 4"></button>
+        <button type="button" data-dot aria-label="Show quote 5"></button>
     </div>
   </div>
 </section>

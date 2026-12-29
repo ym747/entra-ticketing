@@ -40,35 +40,72 @@
     });
   });
 
-  // Customer / organizer testimonial carousel
+  // Customer / organizer testimonial carousel (mobile-friendly swipe + arrows + dots)
   (function initCarousel() {
-    const car = document.querySelector('[data-carousel]');
+    const car = document.querySelector('#organizers[data-carousel]');
     if (!car) return;
     const track = car.querySelector('.tcar-track');
     if (!track) return;
     const slides = [...track.children];
     const dots = [...car.querySelectorAll('[data-dot]')];
-    let idx = 0, timer = null;
+    if (!slides.length) return;
+    let idx = 0, timer = null, paused = false;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     const go = (i) => {
       idx = (i + slides.length) % slides.length;
-      track.style.transform = `translateX(-${idx * 100}%)`;
+      track.style.transform = `translate3d(-${idx * 100}%, 0, 0)`;
       dots.forEach((d, j) => d.setAttribute('aria-current', String(j === idx)));
+      slides.forEach((sl, j) => sl.setAttribute('aria-hidden', String(j !== idx)));
     };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
     const start = () => {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || slides.length < 2) return;
-      timer = setInterval(() => go(idx + 1), 5200);
+      stop();
+      if (reduce || slides.length < 2 || paused) return;
+      timer = setInterval(() => go(idx + 1), 5600);
     };
-    const stop = () => { clearInterval(timer); timer = null; };
     const restart = () => { stop(); start(); };
-    car.querySelector('[data-prev]')?.addEventListener('click', () => { go(idx - 1); restart(); });
-    car.querySelector('[data-next]')?.addEventListener('click', () => { go(idx + 1); restart(); });
+
+    const prevBtn = car.querySelector('[data-prev]');
+    const nextBtn = car.querySelector('[data-next]');
+    if (prevBtn) prevBtn.addEventListener('click', () => { go(idx - 1); restart(); });
+    if (nextBtn) nextBtn.addEventListener('click', () => { go(idx + 1); restart(); });
     dots.forEach((d, j) => d.addEventListener('click', () => { go(j); restart(); }));
-    car.addEventListener('mouseenter', stop);
-    car.addEventListener('mouseleave', start);
-    let sx = 0;
-    car.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; stop(); }, { passive: true });
-    car.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1)); start(); }, { passive: true });
-    go(0); start();
+
+    car.addEventListener('mouseenter', () => { paused = true; stop(); });
+    car.addEventListener('mouseleave', () => { paused = false; start(); });
+    car.addEventListener('focusin', () => { paused = true; stop(); });
+    car.addEventListener('focusout', () => { paused = false; start(); });
+
+    // Touch swipe
+    let startX = 0, startY = 0, dragging = false;
+    car.addEventListener('touchstart', (e) => {
+      if (!e.touches[0]) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      dragging = true;
+      stop();
+    }, { passive: true });
+
+    car.addEventListener('touchend', (e) => {
+      if (!dragging || !e.changedTouches[0]) { dragging = false; return; }
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      dragging = false;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        go(idx + (dx < 0 ? 1 : -1));
+      }
+      start();
+    }, { passive: true });
+
+    // Keyboard arrows when section is focused
+    car.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1); restart(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(idx + 1); restart(); }
+    });
+
+    go(0);
+    start();
   })();
 
   // Live pulse ticker: swap in real event counts once events are on sale
