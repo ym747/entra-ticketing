@@ -40,6 +40,37 @@
     });
   });
 
+  // Customer / organizer testimonial carousel
+  (function initCarousel() {
+    const car = document.querySelector('[data-carousel]');
+    if (!car) return;
+    const track = car.querySelector('.tcar-track');
+    if (!track) return;
+    const slides = [...track.children];
+    const dots = [...car.querySelectorAll('[data-dot]')];
+    let idx = 0, timer = null;
+    const go = (i) => {
+      idx = (i + slides.length) % slides.length;
+      track.style.transform = `translateX(-${idx * 100}%)`;
+      dots.forEach((d, j) => d.setAttribute('aria-current', String(j === idx)));
+    };
+    const start = () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || slides.length < 2) return;
+      timer = setInterval(() => go(idx + 1), 5200);
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const restart = () => { stop(); start(); };
+    car.querySelector('[data-prev]')?.addEventListener('click', () => { go(idx - 1); restart(); });
+    car.querySelector('[data-next]')?.addEventListener('click', () => { go(idx + 1); restart(); });
+    dots.forEach((d, j) => d.addEventListener('click', () => { go(j); restart(); }));
+    car.addEventListener('mouseenter', stop);
+    car.addEventListener('mouseleave', start);
+    let sx = 0;
+    car.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; stop(); }, { passive: true });
+    car.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1)); start(); }, { passive: true });
+    go(0); start();
+  })();
+
   // Live pulse ticker: swap in real event counts once events are on sale
   const pulseLabel = document.querySelector('[data-pulse-label]');
   if (pulseLabel) {

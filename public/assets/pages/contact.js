@@ -24,6 +24,7 @@
       <div><button class="btn btn-volt">${sales ? 'Send to sales' : 'Send message'}</button></div></form>`);
     put('#c-side', kind === 'support' ? html`<div><h2 class="h3">Lost your tickets?</h2><p class="muted mt-2 mb-0">You do not need to write to us. <a class="link" href="/ticket">Send them to your email again</a>.</p></div><div><h2 class="h3">Want a refund?</h2><p class="muted mt-2 mb-0">The organizer decides on refunds. Tell us the event and we will pass it on.</p></div><div><h2 class="h3">Email</h2><p class="mt-2 mb-0"><a class="link" href="mailto:support@entra.sbs">support@entra.sbs</a></p></div>`
       : html`<div><h2 class="h3">Just getting started?</h2><p class="muted mt-2 mb-0">You do not need sales for that. <a class="link" href="/merchant/login?new=1">Create an account</a> and pay only when a ticket sells.</p></div><div><h2 class="h3">See it first</h2><p class="muted mt-2 mb-0"><a class="link" href="/demo">Press through a sample event</a> as a guest or as the organizer.</p></div>`);
+    $('#c-side').insertAdjacentHTML('beforeend', '<div><h2 class="h3">Office</h2><p class="muted mt-2 mb-0">ENTRA Sdn Bhd<br/>Jalan Layang Layang 1<br/>47100 Puchong, Selangor<br/>Malaysia</p></div>');
     $('#c-zone form').addEventListener('submit', submit);
   }
   const val = (id) => ($('#c-' + id) ? $('#c-' + id).value.trim() : '');

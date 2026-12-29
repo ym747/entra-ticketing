@@ -275,7 +275,7 @@
       ${col('Buy tickets', [['/discover', 'Events'], ['/ticket', 'My tickets'], ['/login', 'Sign in']])}
       ${col('Sell tickets', [['/merchant/login', 'Organizer sign in'], ['/demo', 'How it works'], ['/pricing', 'Pricing'], ['/scanner', 'Gate scanner']])}
       ${col('ENTRA', [['/contact?type=sales', 'Contact sales'], ['/contact?type=support', 'Get help'], ['/developers', 'Developers'], ['/help', 'Help & FAQ'], [waUrl, 'WhatsApp: +60 18-212 8124'], ['/legal', 'Terms and privacy']])}
-      </div><div class="wrap mt-12 pb-2 flex flex-wrap items-center justify-between gap-3 muted small"><span>© ${new Date().getFullYear()} ENTRA</span><span>Ticketing for live events in Malaysia</span></div></div><div class="site-wm-wrap" aria-hidden="true"><span class="site-wm">ENTRA</span></div></footer>`);
+      </div><div class="wrap mt-12 pb-2 flex flex-wrap items-center justify-between gap-3 muted small"><span>© ${new Date().getFullYear()} ENTRA</span><span>Ticketing for live events in Malaysia · Jalan Layang Layang 1, 47100 Puchong, Selangor, Malaysia</span></div></div><div class="site-wm-wrap" aria-hidden="true"><span class="site-wm">ENTRA</span></div></footer>`);
   }
 
   // ---------- artwork for events without a picture ----------
