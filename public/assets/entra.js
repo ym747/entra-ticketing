@@ -274,6 +274,99 @@
   }
 
   window.ENTRA = { portal, html, put, esc, $, $$, on, qs, store, fmtNum, fmtRM, fmtShort, fmtDate, fmtTime, fmtDateTime, toInput, fromInput, plural, EMAIL_RE, safeNext, INDUSTRIES, moneyFor, feeText, plain, loadPlans, priceWords, loadScript, qr, supa, session, signOut, toLogin, api, call, download, saveBlob, saveCSV, toast, busy, modal, ask, poster, MARK, TZ };
+
+  // ---------- Move #6: seat map tilt + keyboard navigation ----------
+
+  // ---------- Move #6: seat map tilt + keyboard navigation ----------
+  function enhanceSeatMaps(root) {
+    if (!root) return;
+    const scopes = root.querySelectorAll ? [root, ...root.querySelectorAll('#map-show, #demo, dialog, .modal')] : [root];
+    const seen = new Set();
+    for (const scope of scopes) {
+      if (!scope || seen.has(scope)) continue;
+      seen.add(scope);
+
+      // Identify the element that actually holds the map (not the <p> caption)
+      const candidates = scope.querySelectorAll('[data-zone], [data-seat], svg');
+      if (!candidates.length) continue;
+
+      // 1. Wrap the primary map stage for tilt (skip if already wrapped)
+      if (scope.id === 'map-show' && !scope.querySelector(':scope > .seat-tilt-stage')) {
+        const first = scope.firstElementChild;
+        if (first && first.tagName !== 'P') {
+          const stage = document.createElement('div');
+          stage.className = 'seat-tilt-stage';
+          const inner = document.createElement('div');
+          inner.className = 'seat-tilt-inner';
+          first.replaceWith(stage);
+          inner.append(first);
+          stage.append(inner);
+        }
+      }
+
+      // 2. Make interactive items keyboard focusable & Arrow-key navigable
+      const items = [...scope.querySelectorAll('[data-zone], [data-seat], [data-area]')].filter((el) => {
+        if (el.hasAttribute('disabled')) return false;
+        const tag = el.tagName.toLowerCase();
+        if (tag === 'button' || tag === 'a') return true;
+        return !el.closest('button, a');
+      });
+
+      items.forEach((el) => {
+        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+        if (!el.hasAttribute('role') && !['button', 'a'].includes(el.tagName.toLowerCase())) {
+          el.setAttribute('role', 'button');
+        }
+        if (!el.hasAttribute('aria-label')) {
+          const z = el.dataset.zone || el.dataset.seat || el.dataset.area || el.textContent.trim();
+          if (z) el.setAttribute('aria-label', String(z).slice(0, 60));
+        }
+        // Space key should select like Enter
+        if (!el.dataset.kbBound) {
+          el.dataset.kbBound = '1';
+          el.addEventListener('keydown', (ev) => {
+            if (ev.key === ' ' || ev.key === 'Spacebar') {
+              ev.preventDefault();
+              el.click();
+            } else if (['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(ev.key)) {
+              ev.preventDefault();
+              const rects = items.map((x) => ({ el: x, r: x.getBoundingClientRect() })).filter((o) => o.r.width || o.r.height);
+              const cur = rects.find((o) => o.el === el);
+              if (!cur) return;
+              const cx = cur.r.left + cur.r.width / 2, cy = cur.r.top + cur.r.height / 2;
+              let best = null, bestDist = Infinity;
+              for (const o of rects) {
+                if (o.el === el) continue;
+                const ox = o.r.left + o.r.width / 2, oy = o.r.top + o.r.height / 2;
+                const dx = ox - cx, dy = oy - cy;
+                if (ev.key === 'ArrowRight' && dx <= 4) continue;
+                if (ev.key === 'ArrowLeft' && dx >= -4) continue;
+                if (ev.key === 'ArrowDown' && dy <= 4) continue;
+                if (ev.key === 'ArrowUp' && dy >= -4) continue;
+                const dist = Math.hypot(dx, dy) + (Math.abs(dx - dy) * 0.25);
+                if (dist < bestDist) { bestDist = dist; best = o.el; }
+              }
+              if (best) best.focus();
+            }
+          });
+        }
+      });
+    }
+  }
+  window.ENTRA.enhanceSeatMaps = enhanceSeatMaps;
+  if (document.readyState !== 'loading') {
+    requestAnimationFrame(() => enhanceSeatMaps(document));
+  } else {
+    document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(() => enhanceSeatMaps(document)));
+  }
+  // Watch for dynamically rendered maps (homepage #map-show, demo, seat picker dialog)
+  let seatObserverTimer = null;
+  new MutationObserver(() => {
+    clearTimeout(seatObserverTimer);
+    seatObserverTimer = setTimeout(() => enhanceSeatMaps(document), 80);
+  }).observe(document.body, { childList: true, subtree: true });
+
+
   header(qs('embed') ? 'none' : document.body.dataset.nav || '');
   footer();
   const words = $$('[data-price]');

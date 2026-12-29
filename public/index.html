@@ -249,6 +249,55 @@
       .pulse-group[aria-hidden="true"] { display: none; }
       .pulse-group { flex-wrap: wrap; white-space: normal; row-gap: 0.4rem; }
     }
+
+    /* --- Move #6: isometric seat map tilt, glow, keyboard focus --- */
+    #map-show .seat-tilt-stage {
+      perspective: 1000px;
+      overflow: visible;
+    }
+    #map-show .seat-tilt-inner {
+      transform-style: preserve-3d;
+      transition: transform .55s cubic-bezier(.2, .75, .25, 1), box-shadow .55s ease, filter .4s ease;
+      will-change: transform;
+      border-radius: 16px;
+    }
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      #map-show .seat-tilt-stage:hover .seat-tilt-inner,
+      #map-show .seat-tilt-stage:focus-within .seat-tilt-inner {
+        transform: rotateX(14deg) rotateZ(-4deg) translateY(-6px) scale(1.012);
+        box-shadow: 0 28px 60px -24px rgba(0, 0, 0, .75), 0 0 0 1px rgba(232, 255, 90, .16);
+      }
+      #map-show [data-zone] {
+        transition: filter .22s ease, transform .22s ease;
+        transform-origin: center;
+      }
+      #map-show [data-zone]:hover {
+        filter: brightness(1.14) drop-shadow(0 4px 10px rgba(0, 0, 0, .5));
+      }
+    }
+    @keyframes seatGlowPulse {
+      0%, 100% { filter: drop-shadow(0 0 2px rgba(232, 255, 90, .6)); }
+      50%      { filter: drop-shadow(0 0 10px rgba(232, 255, 90, .95)); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #map-show [aria-pressed="true"],
+      #map-show .selected,
+      #map-show [data-seat][aria-pressed="true"],
+      dialog [data-seat][aria-pressed="true"],
+      .modal [data-seat][aria-pressed="true"],
+      dialog .seat.selected,
+      .modal .seat.selected {
+        animation: seatGlowPulse 1.8s ease-in-out infinite;
+      }
+    }
+    #map-show [data-zone]:focus-visible,
+    #map-show [data-area]:focus-visible,
+    #map-show [data-seat]:focus-visible,
+    dialog [data-seat]:focus-visible,
+    .modal [data-seat]:focus-visible {
+      outline: 2px solid #E8FF5A;
+      outline-offset: 3px;
+    }
   </style>
   <meta name="view-transition" content="same-origin"/>
   <link rel="preload" href="/assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin/>
