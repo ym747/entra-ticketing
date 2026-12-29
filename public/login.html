@@ -4,44 +4,104 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Sign in. ENTRA</title>
-  <meta name="description" content="Sign in to see your tickets."/>
-  <meta name="robots" content="noindex"/>
   <meta name="theme-color" content="#07040F"/>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
-  <link rel="apple-touch-icon" href="/assets/icon-192.png"/>
-  <link rel="manifest" href="/manifest.webmanifest"/>
-  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin/>
   <link rel="stylesheet" href="/assets/site.css"/>
   <script src="/assets/vendor/supabase.js" defer></script>
   <script src="/assets/env.js" defer></script>
   <script src="/assets/entra.js" defer></script>
-  <script src="/assets/auth.js" defer></script>
   <script src="/assets/pages/login.js" defer></script>
+  <style>
+    .auth-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr;
+      min-height: calc(100svh - 64px);
+      overflow: hidden;
+    }
+    .auth-media {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: #07040F;
+    }
+    .auth-media video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* Dark atmospheric fade over the video on mobile so the form pops */
+    .auth-media::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(7, 4, 15, 0.72) 0%,
+        rgba(7, 4, 15, 0.58) 50%,
+        rgba(7, 4, 15, 0.92) 100%
+      );
+    }
+    .auth-pane {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px 56px;
+    }
+    /* Frosted glass card on mobile */
+    #auth {
+      width: 100%;
+      max-width: 420px;
+      padding: 28px 22px;
+      border-radius: 22px;
+      background: rgba(13, 10, 26, 0.68);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    /* Clean 50/50 split screen on desktop */
+    @media (min-width: 1024px) {
+      .auth-shell {
+        grid-template-columns: 1fr 1fr;
+      }
+      .auth-media {
+        position: relative;
+        inset: auto;
+        min-height: 100%;
+      }
+      .auth-media::after {
+        display: none;
+      }
+      .auth-pane {
+        padding: 64px 32px;
+      }
+      #auth {
+        padding: 0;
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: 0;
+        box-shadow: none;
+        border-radius: 0;
+      }
+    }
+  </style>
 </head>
-<body data-nav="">
+<body data-nav="login">
 <div id="nav"></div>
-<main id="main">
-<div class="grid lg:grid-cols-2" style="min-height:calc(100svh - 65px)">
-  <div class="px-5 py-10 sm:px-6 sm:py-14 grid place-items-center">
-    <div class="w-full max-w-[420px]" id="auth"></div>
+<main id="main" class="auth-shell">
+  <div class="auth-pane">
+    <div id="auth"></div>
   </div>
-  <div class="relative overflow-hidden bg-[#07040F] min-h-[240px] sm:min-h-[320px] lg:min-h-full w-full h-full" aria-hidden="true">
-    <div id="art" class="hidden"></div>
-    <video
-      src="/assets/entra-events.mp4"
-      autoplay
-      loop
-      muted
-      playsinline
-      class="w-full h-full object-cover"
-      style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"
-    ></video>
-    <div class="absolute inset-0 bg-[#07040F]/20 pointer-events-none" style="position:absolute;inset:0"></div>
+  <div class="auth-media" aria-hidden="true">
+    <video src="/assets/entra-events.mp4" autoplay muted loop playsinline></video>
   </div>
-</div>
 </main>
 <div id="footer"></div>
-<noscript><p style="padding:24px;text-align:center">ENTRA needs JavaScript to sell and show tickets. Please switch it on.</p></noscript>
 </body>
 </html>
-
