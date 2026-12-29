@@ -1,46 +1,48 @@
 /* ============================================================
    ENTRA: assets/pollen.js
-   Interactive stadium seating network for PC and mobile.
-   Seats curve around a stage, fill with light like a sold-out
-   arena, part and ignite like pollen/lightning as you move a
-   mouse or finger through them, and ripple on click/tap.
+   Lightweight stadium seating network for PC and mobile.
+   - Caps seat/fibre counts and DPR for smooth rendering.
+   - Throttles to ~30fps.
+   - Pauses when offscreen/hidden.
    ============================================================ */
 (function () {
   'use strict';
   ENTRA.pollen = function (canvas, area) {
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let W = 0, H = 0, seats = [], fibres = [], dust = [], ripples = [];
-    let raf = 0, seen = true, born = 0, last = 0, nextLight = 0;
+    let raf = 0, seen = true, born = 0, last = 0, lastDraw = 0, nextLight = 0;
     const ptr = { x: -9999, y: -9999, vx: 0, vy: 0, on: 0 };
 
     function build() {
       const box = canvas.getBoundingClientRect();
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const small = box.width < 760;
+      const dpr = Math.min(devicePixelRatio || 1, small ? 1.25 : 1.5);
       if (!box.width || (box.width === W && Math.abs(box.height - H) < 90 && seats.length)) return;
       W = box.width;
       H = box.height;
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const small = W < 760;
-      const gap = small ? 32 : 38;
+      const gap = small ? 36 : 46;
+      const MAX_SEATS = small ? 260 : 820;
+      const MAX_FIBRES = small ? 420 : 1200;
       const cx = small ? W * 0.5 : W * 0.72;
       const cy = small ? H * 0.85 : H * 1.03;
       const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.15 + gap;
-      const span = small ? Math.PI * 2 : Math.PI; // full ring on mobile so no gap below cy
+      const span = small ? Math.PI * 2 : Math.PI;
 
       seats = [];
       fibres = [];
       dust = [];
       let before = [];
 
-      for (let r = gap * 2.6, row = 0; r < far; r += gap, row++) {
+      for (let r = gap * 2.6; r < far && seats.length < MAX_SEATS; r += gap) {
         const n = Math.max(6, Math.round((span * r) / gap));
         const now = [];
         let prev = null;
-        for (let i = 0; i <= n; i++) {
+        for (let i = 0; i <= n && seats.length < MAX_SEATS; i++) {
           const t = i / n;
           const a = Math.PI + span * t;
           const aisle = Math.abs(((t * 7 + 0.5) % 1) - 0.5) * (span * r) / 7 < gap * 0.5;
@@ -65,15 +67,15 @@
           s.y = still ? s.hy : s.hy + Math.sin(out) * away - 60;
 
           if (prev) {
-            fibres.push([prev, s, Math.random() - 0.5]);
             prev.next = s;
+            if (fibres.length < MAX_FIBRES) fibres.push([prev, s, Math.random() - 0.5]);
           }
           let best = null, bd = gap * 1.45;
           for (const b of before) {
             const d = Math.hypot(b.hx - s.hx, b.hy - s.hy);
             if (d < bd) { bd = d; best = b; }
           }
-          if (best) fibres.push([best, s, Math.random() - 0.5]);
+          if (best && fibres.length < MAX_FIBRES) fibres.push([best, s, Math.random() - 0.5]);
           seats.push(s);
           now.push(s);
           prev = s;
@@ -81,13 +83,13 @@
         before = now;
       }
 
-      const dustCount = small ? 18 : 42;
+      const dustCount = small ? 16 : 30;
       for (let i = 0; i < dustCount; i++) {
         dust.push({
           x: Math.random() * W,
           y: Math.random() * H,
           vx: 0, vy: 0,
-          r: 0.9 + Math.random() * 1.6,
+          r: 0.9 + Math.random() * 1.4,
           p: Math.random() * 6.28
         });
       }
@@ -98,7 +100,6 @@
       born = performance.now();
     }
 
-    // Wind from the pointer: pushes outwards and drags along its path.
     function blow(o, reach, push, drag) {
       const dx = o.x - ptr.x;
       const dy = o.y - ptr.y;
@@ -113,14 +114,15 @@
 
     function frame(now) {
       raf = 0;
-      const dt = Math.min(2.2, (now - last) / 16.7 || 1);
+      if (now - lastDraw < 30) { raf = requestAnimationFrame(frame); return; }
+      const dt = Math.min(2.4, (now - last) / 16.7 || 1);
       last = now;
+      lastDraw = now;
       const age = (now - born) / 1000;
       const pull = 0.002 + 0.014 * Math.min(1, Math.max(0, (age - 0.1) / 1.5));
       const damp = Math.pow(age < 2 ? 0.915 : 0.9, dt);
       const reach = W < 760 ? 120 : 185;
 
-      // Ambient "seats selling" fill animation
       if (age > 0.9 && now > nextLight && seats.length) {
         nextLight = now + 55 + Math.random() * 120;
         if (seats.reduce((n, x) => n + x.to, 0) < seats.length * 0.62) {
@@ -132,7 +134,6 @@
         }
       }
 
-      // Advance click/tap stadium ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         rp.r += 9.5 * dt;
@@ -154,14 +155,11 @@
         const n = blow(s, reach, 2.7, 0.14);
         s.near += (n - s.near) * 0.18 * dt;
 
-        // Check ripple lighting
         let ripBoost = 0;
         for (const rp of ripples) {
           const dist = Math.hypot(s.x - rp.x, s.y - rp.y);
           const band = Math.abs(dist - rp.r);
-          if (band < 38) {
-            ripBoost = Math.max(ripBoost, (1 - band / 38) * rp.a);
-          }
+          if (band < 38) ripBoost = Math.max(ripBoost, (1 - band / 38) * rp.a);
         }
 
         s.glow = Math.max(
@@ -198,9 +196,8 @@
       ctx.clearRect(0, 0, W, H);
       const small = W < 760;
 
-      // Soft concert spotlight following the cursor / finger
       if (ptr.on > 0.02 && ptr.x > -999) {
-        const sr = small ? 180 : 280;
+        const sr = small ? 160 : 240;
         const grad = ctx.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, sr);
         grad.addColorStop(0, `rgba(232, 255, 90, ${0.14 * ptr.on})`);
         grad.addColorStop(0.45, `rgba(139, 92, 246, ${0.14 * ptr.on})`);
@@ -209,7 +206,6 @@
         ctx.fillRect(0, 0, W, H);
       }
 
-      // Click/tap shockwave rings
       for (const rp of ripples) {
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
@@ -218,7 +214,6 @@
         ctx.stroke();
       }
 
-      // Fibres connecting seats
       ctx.lineWidth = 1;
       ctx.lineCap = 'round';
       const hot = [];
@@ -238,7 +233,6 @@
       }
       ctx.stroke();
 
-      // Energised fibres near cursor/ripple
       for (const [a, b, mx, my, bend] of hot) {
         const energy = Math.min(1, (a.near + b.near + a.glow + b.glow) * 0.45);
         ctx.strokeStyle = energy > 0.45
@@ -250,7 +244,6 @@
         ctx.stroke();
       }
 
-      // Floating volt dust
       for (const g of dust) {
         ctx.fillStyle = 'rgba(232, 255, 90, 0.58)';
         ctx.beginPath();
@@ -258,12 +251,10 @@
         ctx.fill();
       }
 
-      // Draw seats with glowing halos
       for (const s of seats) {
         const l = Math.min(1, Math.max(s.lit, s.glow));
         const open = Math.max(0, s.near);
 
-        // Burr rays when close to cursor
         if (open > 0.12) {
           ctx.strokeStyle = l > 0.45
             ? `rgba(232, 255, 90, ${open * 0.92})`
@@ -279,7 +270,6 @@
           ctx.stroke();
         }
 
-        // Soft halo on bright seats
         if (l > 0.55) {
           ctx.fillStyle = `rgba(232, 255, 90, ${(l - 0.55) * 0.28})`;
           ctx.beginPath();
@@ -336,4 +326,3 @@
     go();
   };
 })();
-
